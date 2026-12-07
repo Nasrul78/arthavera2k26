@@ -1,10 +1,11 @@
 /* Reusable themed primitives. Prefer these over re-inventing ornament. */
 
 @layer base {
-  html { color-scheme: light; }
-  [data-theme="dark"] { color-scheme: dark; }
+  html { color-scheme: dark; }
   body {
     background-color: var(--background);
+    background-image: radial-gradient(ellipse at top, var(--color-crimson-800) 0%, var(--color-crimson-950) 60%);
+    background-attachment: fixed;
     color: var(--foreground);
     font-family: var(--font-serif);
     font-size: 1.0625rem;
@@ -65,8 +66,8 @@
   }
   .btn-ghost {
     @apply inline-flex items-center justify-center gap-2 rounded-sm px-5 py-2
-      font-label text-sm tracking-[0.06em] text-primary
-      border border-current hover:bg-primary/10 transition-colors;
+      font-label text-sm tracking-[0.06em] text-accent
+      border border-current hover:bg-accent/10 transition-colors;
   }
   .card-scroll {
     @apply relative rounded-md bg-parchment p-6 text-parchment-950 shadow-parchment border border-parchment-500;

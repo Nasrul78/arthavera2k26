@@ -16,16 +16,22 @@ forest green (spring/Aslan's return).
 | Surface | `parchment-100/200` | #f7ecd9 / #eed5b4 | Page & cards |
 | Ink | `parchment-950/900` | #2a1912 / #4a2d23 | Body text |
 | Accent | `gold-500` | #b48955 | Borders, crests, dividers |
-| Accent bright | `gold-300` | #dfb75a | Glows, focus rings, dark-mode accent |
+| Accent bright | `gold-300` | #dfb75a | Glows, focus rings, accent on crimson |
 | Secondary | `ember-400/600` | #b86138 / #95412f | Leather, tags, secondary info |
 | Magic | `frost-*`, `forest-*` | — | ≤5% of any screen |
 
-Ratio: **60% parchment / 25% crimson+brown / 10% gold / ≤5% magic accents.**
+Ratio: **60% crimson / 25% parchment+brown / 10% gold / ≤5% magic accents.**
 
-## Semantic tokens
+## Semantic tokens (single Royal Crimson theme)
+There is **one theme only** — deep crimson background with parchment text and gold accents
+(matches the Juknis PDF). No light/dark switch; do not add `dark:` variants or `data-theme`.
 Use `bg-background text-foreground bg-surface border-border bg-primary text-primary-foreground
-bg-accent text-muted-foreground ring-ring`. Toggle dark ("castle night") with `data-theme="dark"`
-on `<html>`.
+bg-accent text-muted-foreground ring-ring`. Parchment (`.card-scroll`, `bg-parchment`) is for
+content cards that sit on top of the crimson page — use ink text (`parchment-950`) inside them.
+
+## Class merging
+Combine classes with `cn()` from `lib/utils.ts` (clsx + tailwind-merge), e.g.
+`className={cn("btn-royal", isActive && "shadow-glow-gold", className)}`.
 
 ## Typography (app/fonts.ts)
 | Token | Font | Source | Use |
@@ -53,6 +59,6 @@ Utilities: `bg-parchment` `bg-banner` `bg-castle-night` `text-gilded` `text-engr
 Animations: `animate-flicker` `animate-unfurl` `animate-snowfall` (ease: `ease-royal`)
 
 ## Accessibility
-- Body text: `parchment-950` on `parchment-100` (AAA). On crimson use `parchment-50` only.
+- Page text: `parchment-100` on `crimson-950` (AAA). Inside parchment cards use `parchment-950`.
 - Never put gold text on parchment for body copy (fails contrast) — gold is for ornaments/large display.
 - Respect `motion-safe:` for flicker/snowfall.

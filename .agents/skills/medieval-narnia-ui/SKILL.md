@@ -15,9 +15,10 @@ primitives in `app/styles/components.css`, JS colors in `lib/theme.ts`.
    `.card-scroll`, `.card-shield`, `.divider-ornate`, `.badge-seal`, `.input-quill`.
 3. Typography (from `app/fonts.ts`): `font-display` (EFCO Brookshire) logo/hero only, `font-script` (New Romantics) taglines only, `font-heading` section titles, `font-serif` (Alegreya) for all body text, `font-label` (Alegreya SC) for buttons/nav/labels. Never use display/script fonts for body or small text. Never load fonts elsewhere.
 3b. Icons: only via `<Icon name="…" />` from `components/ui/icon.tsx` (Game Icons for theme, Lucide for UI). Add missing icons to the registry; no emoji icons.
-4. Keep 60/25/10/5 color ratio (parchment / crimson-brown / gold / magic).
+4. Single Royal Crimson theme: crimson page, parchment text, gold accents. NO theme switch, no `dark:` variants, no `data-theme`. Ratio 60/25/10/5 (crimson / parchment-brown / gold / magic).
+4b. Merge classes with `cn()` from `lib/utils.ts`; components accept and merge a `className` prop.
 5. Sharp, chiselled radii (`rounded-sm`/`rounded-md`); use `rounded-arch` look for windows/frames. Avoid pill shapes except `.badge-seal`.
-6. Accessible contrast: ink on parchment, parchment-50 on crimson. Gold text only ≥24px or decorative.
+6. Accessible contrast: parchment text on crimson; ink (`parchment-950`) inside parchment cards. Gold text only ≥24px or decorative.
 7. Wrap animations in `motion-safe:`. Mobile-first, keyboard focusable, visible `ring-ring`.
 8. Copy voice: regal, adventurous, concise (e.g. "Enter the Arena", "Claim Your Crown"); Indonesian content OK.
 9. Next.js here is v16 — check `node_modules/next/dist/docs/` before using APIs. Tailwind is v4 (CSS-first `@theme`, no tailwind.config).
