@@ -1,0 +1,91 @@
+/* Reusable themed primitives. Prefer these over re-inventing ornament. */
+
+@layer base {
+  html { color-scheme: light; }
+  [data-theme="dark"] { color-scheme: dark; }
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-serif);
+    font-size: 1.0625rem;
+    line-height: 1.65;
+  }
+  h1, h2, h3, h4 { font-family: var(--font-heading); letter-spacing: 0.03em; line-height: 1.15; }
+  h1 { font-family: var(--font-display); }
+  h4, h5, h6, label, th { font-family: var(--font-label); }
+  ::selection { background: var(--color-gold-300); color: var(--color-crimson-950); }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+}
+
+@utility text-engraved {
+  text-shadow: 0 1px 0 #ffffff66, 0 -1px 0 #00000040;
+}
+@utility text-gilded {
+  background: linear-gradient(180deg, #f6e9c4 0%, #dfb75a 45%, #9a6f35 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+@utility bg-parchment {
+  background-color: var(--color-parchment-100);
+  background-image:
+    radial-gradient(ellipse at 20% 10%, #ffffff80, transparent 60%),
+    radial-gradient(ellipse at 80% 90%, #a7785a33, transparent 55%),
+    radial-gradient(ellipse at center, transparent 60%, #7c5f3c40 100%);
+}
+@utility bg-banner {
+  background-image: linear-gradient(180deg, var(--color-crimson-500), var(--color-crimson-800));
+}
+@utility bg-castle-night {
+  background-image: radial-gradient(ellipse at top, #571408 0%, #300e13 55%, #1a0709 100%);
+}
+@utility border-gilded {
+  border: 2px solid var(--color-gold-500);
+  box-shadow: inset 0 0 0 1px var(--color-gold-200), 0 0 0 1px var(--color-gold-800);
+}
+
+@utility icon-gilded {
+  color: var(--color-gold-400);
+  filter: drop-shadow(0 1px 0 #300e13aa);
+}
+
+@layer components {
+  .btn-royal {
+    @apply inline-flex items-center justify-center gap-2 rounded-sm px-6 py-2.5
+      font-label text-base font-bold tracking-[0.06em]
+      text-primary-foreground bg-banner border border-gold-500 shadow-emboss
+      transition-all duration-200 ease-royal hover:brightness-110 hover:shadow-glow-crimson
+      active:translate-y-px disabled:opacity-50 disabled:pointer-events-none;
+  }
+  .btn-gold {
+    @apply inline-flex items-center justify-center gap-2 rounded-sm px-6 py-2.5
+      font-label text-base font-bold tracking-[0.06em] text-crimson-950
+      bg-linear-to-b from-gold-200 via-gold-400 to-gold-600 border border-gold-700 shadow-emboss
+      transition-all duration-200 ease-royal hover:shadow-glow-gold active:translate-y-px;
+  }
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-sm px-5 py-2
+      font-label text-sm tracking-[0.06em] text-primary
+      border border-current hover:bg-primary/10 transition-colors;
+  }
+  .card-scroll {
+    @apply relative rounded-md bg-parchment p-6 text-parchment-950 shadow-parchment border border-parchment-500;
+  }
+  .card-shield {
+    @apply relative bg-surface p-6 border-gilded rounded-b-[45%_20%] rounded-t-sm shadow-parchment;
+  }
+  .divider-ornate {
+    @apply flex items-center gap-3 text-gold-500 before:h-px before:flex-1 before:bg-linear-to-r
+      before:from-transparent before:to-gold-500 after:h-px after:flex-1 after:bg-linear-to-l
+      after:from-transparent after:to-gold-500;
+  }
+  .badge-seal {
+    @apply inline-flex items-center rounded-full bg-crimson-700 px-3 py-0.5 font-label text-xs
+      uppercase tracking-widest text-parchment-50 ring-2 ring-gold-500;
+  }
+  .input-quill {
+    @apply w-full rounded-sm border border-parchment-600 bg-parchment-50/80 px-3 py-2 font-serif
+      text-parchment-950 placeholder:text-parchment-600 focus:border-gold-500 focus:outline-none
+      focus:ring-2 focus:ring-gold-300;
+  }
+}

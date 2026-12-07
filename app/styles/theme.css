@@ -1,0 +1,153 @@
+/* ==========================================================================
+   Arthavera 2026 — "Medieval x Narnia" design tokens (Tailwind v4 @theme)
+   Palette sampled from Juknis_Classmeet_X_Pensi_2026.pdf
+   ========================================================================== */
+
+@theme {
+  /* --- Royal Crimson: banners, CTAs, the throne (primary) --- */
+  --color-crimson-50: #fdf1f0;
+  --color-crimson-100: #fadcda;
+  --color-crimson-200: #f2b0ac;
+  --color-crimson-300: #e6746e;
+  --color-crimson-400: #d82827;
+  --color-crimson-500: #cd1a19;
+  --color-crimson-600: #b01614;
+  --color-crimson-700: #9e0b09;
+  --color-crimson-800: #7d1916;
+  --color-crimson-900: #571408;
+  --color-crimson-950: #300e13;
+
+  /* --- Parchment: surfaces, scrolls, light backgrounds --- */
+  --color-parchment-50: #fdf8ef;
+  --color-parchment-100: #f7ecd9;
+  --color-parchment-200: #eed5b4;
+  --color-parchment-300: #e5cdaf;
+  --color-parchment-400: #e2cca9;
+  --color-parchment-500: #c4ab8a;
+  --color-parchment-600: #a7785a;
+  --color-parchment-700: #7c5f3c;
+  --color-parchment-800: #603b26;
+  --color-parchment-900: #4a2d23;
+  --color-parchment-950: #2a1912;
+
+  /* --- Aslan Gold: crowns, borders, highlights (accent) --- */
+  --color-gold-50: #fcf7ea;
+  --color-gold-100: #f6e9c4;
+  --color-gold-200: #ecd28a;
+  --color-gold-300: #dfb75a;
+  --color-gold-400: #cf9d3c;
+  --color-gold-500: #b48955;
+  --color-gold-600: #9a6f35;
+  --color-gold-700: #7a5428;
+  --color-gold-800: #5c3e1f;
+  --color-gold-900: #3e2a16;
+
+  /* --- Ember / Rust: warm secondary (torches, leather) --- */
+  --color-ember-300: #e08a5f;
+  --color-ember-400: #b86138;
+  --color-ember-500: #b74632;
+  --color-ember-600: #95412f;
+  --color-ember-700: #86281c;
+
+  /* --- Narnian accents (use sparingly) --- */
+  --color-frost-100: #eef4f8;   /* White Witch winter */
+  --color-frost-300: #b9d0de;
+  --color-frost-500: #6f93ab;
+  --color-forest-300: #8fae7e;  /* Spring returns */
+  --color-forest-500: #4f6f43;
+  --color-forest-700: #2e4428;
+
+  /* --- Semantic --- */
+  --color-success: #4f6f43;
+  --color-warning: #cf9d3c;
+  --color-danger: #b01614;
+  --color-info: #6f93ab;
+
+  /* --- Typography (variables injected by next/font in layout.tsx) --- */
+  --font-display: var(--font-brookshire), "Cinzel Decorative", serif;
+  --font-script: var(--font-romantics), Georgia, serif;
+  --font-heading: var(--font-oilvare), "Cinzel Decorative", serif;
+  --font-label: var(--font-alegreya-sc), "Alegreya SC", Georgia, serif;
+  --font-serif: var(--font-alegreya), "Alegreya", Georgia, serif;
+  --font-sans: var(--font-alegreya), "Alegreya", Georgia, serif;
+  --font-mono: ui-monospace, monospace;
+
+  /* --- Radius: chiselled, not bubbly --- */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-arch: 999px 999px 0 0; /* castle window */
+
+  /* --- Shadows --- */
+  --shadow-parchment: 0 1px 0 #fff8 inset, 0 8px 24px -8px #4a2d2366;
+  --shadow-emboss: 0 1px 0 #ffffff55 inset, 0 -2px 0 #00000033 inset, 0 4px 10px -2px #300e1366;
+  --shadow-glow-gold: 0 0 0 1px #cf9d3c, 0 0 24px -4px #dfb75aaa;
+  --shadow-glow-crimson: 0 0 28px -6px #d82827cc;
+
+  /* --- Motion --- */
+  --ease-royal: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-flicker: flicker 3s ease-in-out infinite;
+  --animate-unfurl: unfurl 0.6s var(--ease-royal) both;
+  --animate-snowfall: snowfall 12s linear infinite;
+
+  @keyframes flicker {
+    0%, 100% { opacity: 1; filter: brightness(1); }
+    45% { opacity: 0.92; filter: brightness(1.08); }
+    55% { opacity: 0.85; filter: brightness(0.95); }
+  }
+  @keyframes unfurl {
+    from { opacity: 0; transform: translateY(-8px) scaleY(0.96); transform-origin: top; }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes snowfall {
+    from { transform: translateY(-10vh); }
+    to { transform: translateY(110vh); }
+  }
+}
+
+/* --- Semantic roles (light = parchment day, dark = castle night) --- */
+:root {
+  --background: var(--color-parchment-100);
+  --foreground: var(--color-parchment-950);
+  --surface: var(--color-parchment-50);
+  --surface-muted: var(--color-parchment-200);
+  --border: var(--color-parchment-500);
+  --primary: var(--color-crimson-600);
+  --primary-hover: var(--color-crimson-700);
+  --primary-foreground: var(--color-parchment-50);
+  --accent: var(--color-gold-500);
+  --accent-foreground: var(--color-parchment-950);
+  --muted-foreground: var(--color-parchment-700);
+  --ring: var(--color-gold-400);
+}
+
+[data-theme="dark"] {
+  --background: var(--color-crimson-950);
+  --foreground: var(--color-parchment-200);
+  --surface: #3a1418;
+  --surface-muted: var(--color-crimson-900);
+  --border: var(--color-gold-700);
+  --primary: var(--color-crimson-500);
+  --primary-hover: var(--color-crimson-400);
+  --primary-foreground: var(--color-parchment-50);
+  --accent: var(--color-gold-300);
+  --accent-foreground: var(--color-crimson-950);
+  --muted-foreground: var(--color-parchment-500);
+  --ring: var(--color-gold-300);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-ring: var(--ring);
+}
