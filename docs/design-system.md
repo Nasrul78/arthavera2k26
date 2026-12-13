@@ -1,6 +1,6 @@
 # Arthavera 2026 — Design System ("Medieval x Narnia")
 
-Tagline: **Take the Throne, Make it Known!** · Classmeet x Pensi · 17–22 Des 2026 · SMKN 2 Buduran
+Tagline: **Take the Throne, Make it Known!** · Arthavera 2K26 · Pentas Seni 2026 · 22 Des 2026 · SMKN 2 Buduran
 
 ## Mood
 A royal tournament in a storybook kingdom: crimson banners, aged parchment, gilded crests,
@@ -47,7 +47,7 @@ Alegreya SC small caps — no forced `uppercase` needed.
 
 ## Icons (components/ui/icon.tsx)
 - `<Icon name="crown" />` — always use the registry, never import icon packs directly in pages.
-- Thematic icons: **Game Icons** via `react-icons/gi`. UI utility icons: **lucide-react**. Social brands: `react-icons/fa6`.
+- All UI and medieval icons: **lucide-react**. Social brands: lightweight inline SVGs (do not install `react-icons`, its barrel files add 10+ MB in dev).
 - Decorative icons are `aria-hidden`; pass `label` when the icon carries meaning.
 - Color with tokens (`text-gold-400`, `icon-gilded`), sizes 16/20/24/32/48.
 - Add new icons to the `icons` map first.
