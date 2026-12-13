@@ -108,18 +108,18 @@
 
 /* --- Semantic roles: single "Royal Crimson" theme (no light/dark switch) --- */
 :root {
-  --background: var(--color-crimson-800);
-  --foreground: var(--color-parchment-50);
-  --surface: var(--color-crimson-600);
-  --surface-muted: var(--color-crimson-700);
-  --border: var(--color-parchment-300);
+  --background: var(--color-crimson-950);
+  --foreground: var(--color-parchment-100);
+  --surface: var(--color-crimson-900);
+  --surface-muted: var(--color-crimson-800);
+  --border: var(--color-gold-600);
   --primary: var(--color-crimson-500);
   --primary-hover: var(--color-crimson-400);
   --primary-foreground: var(--color-parchment-50);
-  --accent: var(--color-gold-200);
-  --accent-foreground: var(--color-crimson-900);
-  --muted-foreground: var(--color-parchment-200);
-  --ring: var(--color-gold-200);
+  --accent: var(--color-gold-300);
+  --accent-foreground: var(--color-crimson-950);
+  --muted-foreground: var(--color-parchment-400);
+  --ring: var(--color-gold-300);
 }
 
 @theme inline {
@@ -140,4 +140,15 @@
 @keyframes loading-bar {
   0% { transform: translateX(-100%); }
   100% { transform: translateX(300%); }
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-10px); }
+}
+
+@keyframes check-spin {
+  0% { opacity: 0; transform: scale(0.45) rotate(-360deg); }
+  70% { opacity: 1; transform: scale(1.08) rotate(12deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
 }

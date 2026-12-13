@@ -4,7 +4,7 @@
   html { color-scheme: dark; }
   body {
     background-color: var(--background);
-    background-image: linear-gradient(180deg, var(--color-crimson-500) 0%, var(--color-crimson-700) 45%, var(--color-crimson-800) 100%);
+    background-image: radial-gradient(ellipse at top, var(--color-crimson-800) 0%, var(--color-crimson-950) 60%);
     background-repeat: no-repeat;
     color: var(--foreground);
     font-family: var(--font-serif);
@@ -54,20 +54,27 @@
   .btn-royal {
     @apply inline-flex items-center justify-center gap-2 rounded-sm px-6 py-2.5
       font-label text-base font-bold tracking-[0.06em]
-      text-primary-foreground bg-banner border border-gold-500 shadow-emboss
+      text-primary-foreground bg-banner border border-gold-500 shadow-emboss cursor-pointer
       transition-all duration-200 ease-royal hover:brightness-110 hover:shadow-glow-crimson
-      active:translate-y-px disabled:opacity-50 disabled:pointer-events-none;
+      active:translate-y-px
+      disabled:bg-none disabled:bg-crimson-950/80 disabled:border-crimson-800/80
+      disabled:text-parchment-500 disabled:shadow-none disabled:cursor-not-allowed
+      disabled:hover:brightness-100 disabled:hover:shadow-none disabled:active:translate-y-0;
   }
   .btn-gold {
     @apply inline-flex items-center justify-center gap-2 rounded-sm px-6 py-2.5
       font-label text-base font-bold tracking-[0.06em] text-crimson-950
-      bg-linear-to-b from-gold-200 via-gold-400 to-gold-600 border border-gold-700 shadow-emboss
-      transition-all duration-200 ease-royal hover:shadow-glow-gold active:translate-y-px;
+      bg-linear-to-b from-gold-200 via-gold-400 to-gold-600 border border-gold-700 shadow-emboss cursor-pointer
+      transition-all duration-200 ease-royal hover:shadow-glow-gold active:translate-y-px
+      disabled:bg-none disabled:bg-parchment-700/40 disabled:border-parchment-700/50
+      disabled:text-parchment-400 disabled:shadow-none disabled:cursor-not-allowed
+      disabled:hover:shadow-none disabled:active:translate-y-0;
   }
   .btn-ghost {
     @apply inline-flex items-center justify-center gap-2 rounded-sm px-5 py-2
-      font-label text-sm tracking-[0.06em] text-accent
-      border border-current hover:bg-accent/10 transition-colors;
+      font-label text-sm tracking-[0.06em] text-accent cursor-pointer
+      border border-current hover:bg-accent/10 transition-colors
+      disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:bg-transparent;
   }
   .card-scroll {
     @apply relative rounded-md bg-parchment p-6 text-parchment-950 shadow-parchment border border-parchment-500;
@@ -85,8 +92,8 @@
       uppercase tracking-widest text-parchment-50 ring-2 ring-gold-500;
   }
   .input-quill {
-    @apply w-full rounded-sm border-2 border-crimson-400 bg-parchment-50 px-3 py-2 font-serif
-      text-parchment-950 placeholder:text-parchment-500 focus:border-gold-300 focus:outline-none
-      focus:ring-2 focus:ring-gold-200;
+    @apply w-full rounded-sm border border-parchment-600 bg-parchment-50 px-3 py-2 font-serif
+      text-parchment-950 placeholder:text-parchment-600 focus:border-gold-500 focus:outline-none
+      focus:ring-2 focus:ring-gold-300;
   }
 }

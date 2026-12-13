@@ -22,7 +22,7 @@ export function TextInput({ icon, prefix, invalid, className, ...props }: TextIn
           "input-quill h-12 text-lg",
           icon && "pl-10",
           prefix && (icon ? "pl-[4.5rem]" : "pl-12"),
-          invalid && "border-gold-300 ring-2 ring-gold-200 focus:border-gold-300 focus:ring-gold-200",
+          invalid && "border-crimson-500 ring-2 ring-crimson-400/60 focus:border-crimson-500 focus:ring-crimson-400",
           className,
         )}
         {...props}

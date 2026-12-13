@@ -11,8 +11,18 @@ export type OrderInput = {
 
 export type Order = Omit<OrderInput, "agreeTerms"> & {
   packageId: string;
+  basePrice: number;
+  /** 3-digit unique payment suffix (101-999) so GoPay Merchant can match 25.xxx transfers automatically. */
+  uniqueCode: number;
   total: number;
   createdAt: string;
+};
+
+export type Ticket = Order & {
+  queueNumber: string;
+  ticketCode: string;
+  paidAt: string;
+  paymentMethod: string;
 };
 
 export type OrderErrors = Partial<Record<keyof OrderInput, string>>;
@@ -49,15 +59,47 @@ export function validateOrder(input: OrderInput): OrderErrors {
   return errors;
 }
 
+/** Deterministic 3-digit code (101-999) used as unique Rp 25.xxx suffix. */
+export function computeUniqueCode(seedInput: string): number {
+  const hash = Math.abs(
+    Array.from(seedInput).reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0, 17),
+  );
+  return 101 + (hash % 899);
+}
+
 export function toOrder(input: OrderInput): Order {
+  const whatsapp = normalizeWhatsapp(input.whatsapp)!;
+  const createdAt = new Date().toISOString();
+  const basePrice = photoboothConfig.package.price;
+  const uniqueCode = computeUniqueCode(`${whatsapp}:${createdAt}`);
   return {
     name: input.name.trim(),
-    whatsapp: normalizeWhatsapp(input.whatsapp)!,
+    whatsapp,
     email: input.email.trim().toLowerCase(),
     groupSize: input.groupSize,
     socialConsent: input.socialConsent,
     packageId: photoboothConfig.package.id,
-    total: photoboothConfig.package.price,
-    createdAt: new Date().toISOString(),
+    basePrice,
+    uniqueCode,
+    total: basePrice + uniqueCode,
+    createdAt,
+  };
+}
+
+/** Generate a placeholder queue ticket from a confirmed order (no backend yet). */
+export function createTicket(order: Order): Ticket {
+  const seed = Math.abs(
+    Array.from(`${order.whatsapp}:${order.createdAt}`).reduce(
+      (acc, ch) => (acc * 31 + ch.charCodeAt(0)) | 0,
+      7,
+    ),
+  );
+  const num = String((seed % 99) + 1).padStart(3, "0");
+  return {
+    ...order,
+    queueNumber: `A-${num}`,
+    ticketCode: `AV26-PB-${num}`,
+    paidAt: new Date().toISOString(),
+    paymentMethod: photoboothConfig.payment.method,
   };
 }

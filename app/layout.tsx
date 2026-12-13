@@ -3,6 +3,7 @@ import { fontVariables } from "./fonts";
 import "./globals.css";
 import { SiteHeader } from "@/components/site/site-header";
 import { SiteFooter } from "@/components/site/site-footer";
+import { SiteFooterGate } from "@/components/site/site-footer-gate";
 import { site } from "@/config/site";
 import { palette } from "@/lib/theme";
 
@@ -18,7 +19,7 @@ const defaultTitle = `${site.name} ${site.edition} — ${site.tagline}`;
 const defaultDescription = `${site.subtitle} · ${site.dateLabel} di ${site.location}. ${site.tagline}`;
 
 export const viewport: Viewport = {
-  themeColor: palette.crimson[600],
+  themeColor: palette.crimson[950],
   colorScheme: "dark",
 };
 
@@ -81,7 +82,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         <SiteHeader />
         {children}
-        <SiteFooter />
+        <SiteFooterGate>
+          <SiteFooter />
+        </SiteFooterGate>
       </body>
     </html>
   );

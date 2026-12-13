@@ -34,8 +34,8 @@ export default function OpenGraphImage() {
           alignItems: "center",
           justifyContent: "center",
           position: "relative",
-          background: `linear-gradient(180deg, ${palette.crimson[500]} 0%, ${palette.crimson[700]} 55%, ${palette.crimson[800]} 100%)`,
-          color: palette.parchment[50],
+          background: `linear-gradient(180deg, ${palette.crimson[800]} 0%, ${palette.crimson[950]} 75%)`,
+          color: palette.parchment[100],
           padding: 48,
         }}
       >
@@ -47,7 +47,7 @@ export default function OpenGraphImage() {
             right: 22,
             bottom: 22,
             left: 22,
-            border: `4px solid ${palette.gold[200]}`,
+            border: `2px solid ${palette.gold[500]}`,
             borderRadius: 14,
             display: "flex",
           }}

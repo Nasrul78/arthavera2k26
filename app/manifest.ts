@@ -9,8 +9,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: `${site.subtitle} · ${site.dateLabel} di ${site.location}.`,
     start_url: "/",
     display: "standalone",
-    background_color: palette.crimson[800],
-    theme_color: palette.crimson[600],
+    background_color: palette.crimson[950],
+    theme_color: palette.crimson[950],
     lang: "id",
     icons: [
       {

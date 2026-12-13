@@ -11,7 +11,7 @@ import {
   CircleDot, Volleyball, Gamepad2, Mic, Guitar, Drum, Music,
   Snowflake, Leaf, Calendar, MapPin, Camera,
   Menu, X, Plus, Minus, User, Users, AtSign, ChevronDown, ChevronRight, ChevronLeft,
-  ArrowRight, Check, Info, AlertTriangle, Search, ExternalLink, Download, Loader2,
+  ArrowRight, Check, Copy, Info, AlertTriangle, Search, ExternalLink, Download, Loader2,
   Phone, Mail, Clock,
 } from "lucide-react";
 
@@ -76,7 +76,7 @@ export const icons = {
   // UI utility
   menu: Menu, close: X, plus: Plus, minus: Minus, user: User, users: Users, atSign: AtSign,
   chevronDown: ChevronDown, chevronRight: ChevronRight, chevronLeft: ChevronLeft,
-  arrowRight: ArrowRight, check: Check, info: Info, warning: AlertTriangle, search: Search,
+  arrowRight: ArrowRight, check: Check, copy: Copy, info: Info, warning: AlertTriangle, search: Search,
   external: ExternalLink, download: Download, spinner: Loader2,
   phone: Phone, mail: Mail, clock: Clock,
   // Social brands

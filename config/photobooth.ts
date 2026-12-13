@@ -24,8 +24,21 @@ export const photoboothConfig = {
     min: 1,
     max: 6,
   },
+  payment: {
+    method: "QRIS",
+    provider: "GoPay Merchant",
+    merchantName: "ARTHAVERA 2K26 PHOTOBOOTH",
+    nmid: "ID000000000000000",
+    /** Nomor WhatsApp panitia untuk verifikasi manual jika pembayaran belum masuk otomatis (placeholder). */
+    supportWhatsapp: "6281234567890",
+    /** Path/URL gambar QRIS GoPay Merchant (null = tampilkan placeholder). */
+    qrImage: null as string | null,
+  },
+  steps: ["Isi data diri", "Bayar via QRIS", "Ambil antrean"],
   /** Session-storage key used to hand the order to /photobooth/payment. */
   storageKey: "arthavera:photobooth-order",
+  /** Session-storage key used to persist the confirmed ticket for /photobooth/ticket. */
+  ticketStorageKey: "arthavera:photobooth-ticket",
 } as const;
 
 export const formatIDR = (value: number) =>

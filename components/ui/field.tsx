@@ -18,11 +18,11 @@ export function Field({ id, label, hint, error, required, className, children }:
     <div className={cn("flex flex-col gap-1.5", className)}>
       <label htmlFor={id} className="font-label text-base font-bold tracking-wide text-parchment-100">
         {label}
-        {required && <span className="ml-1 text-gold-200" aria-hidden>*</span>}
+        {required && <span className="ml-1 text-gold-300" aria-hidden>*</span>}
       </label>
       {children}
       {error ? (
-        <p id={`${id}-error`} role="alert" className="flex items-center gap-1.5 text-sm text-gold-100">
+        <p id={`${id}-error`} role="alert" className="flex items-center gap-1.5 text-sm text-crimson-200">
           <Icon name="warning" size={14} />
           {error}
         </p>

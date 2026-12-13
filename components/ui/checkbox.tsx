@@ -14,7 +14,7 @@ export function Checkbox({ id, label, description, error, className, ...props }:
         <input
           id={id}
           type="checkbox"
-          className="mt-1 size-5 shrink-0 cursor-pointer rounded-xs border-crimson-400 accent-gold-300"
+          className="mt-1 size-5 shrink-0 cursor-pointer rounded-xs border-gold-500 accent-gold-400"
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
           {...props}
@@ -25,7 +25,7 @@ export function Checkbox({ id, label, description, error, className, ...props }:
         </span>
       </label>
       {error && (
-        <p id={`${id}-error`} role="alert" className="pl-8 text-sm text-gold-100">{error}</p>
+        <p id={`${id}-error`} role="alert" className="pl-8 text-sm text-crimson-200">{error}</p>
       )}
     </div>
   );
