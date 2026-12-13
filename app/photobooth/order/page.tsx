@@ -5,9 +5,25 @@ import { art, site } from "@/config/site";
 import { Icon } from "@/components/ui";
 import { OrderForm } from "./_components/order-form";
 
+const pageTitle = "Official Photobooth";
+const pageDescription = `Pesan sesi ${site.name} ${site.edition} – Official Photobooth bersama ${site.sponsor.name}. ${photoboothConfig.event.dateLabel}, ${photoboothConfig.event.hours} di ${photoboothConfig.event.location}.`;
+
 export const metadata: Metadata = {
-  title: `Photobooth — ${site.name} ${site.edition}`,
-  description: `Pesan sesi photobooth ${site.name} ${site.edition} bersama ${site.sponsor.name}.`,
+  title: pageTitle,
+  description: pageDescription,
+  alternates: { canonical: "/photobooth/order" },
+  openGraph: {
+    type: "website",
+    locale: "id_ID",
+    url: "/photobooth/order",
+    title: `${pageTitle} | ${site.name} ${site.edition}`,
+    description: pageDescription,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${pageTitle} | ${site.name} ${site.edition}`,
+    description: pageDescription,
+  },
 };
 
 const steps = ["Isi data diri", "Bayar via QRIS", "Ambil antrean"];
