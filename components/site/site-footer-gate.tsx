@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 
-const HIDE_FOOTER_PREFIXES = ["/photobooth/payment"];
+const HIDE_FOOTER_PREFIXES = ["/photobooth/payment", "/photobooth/ticket"];
 
 /** Hides the global footer on focused flow pages while keeping SiteFooter a Server Component. */
 export function SiteFooterGate({ children }: { children: ReactNode }) {

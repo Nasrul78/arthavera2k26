@@ -1,4 +1,4 @@
-/** Global event info — shown in header, footer and home page. Edit here only. */
+/** Global event info, shown in header, footer, and home page. Edit here only. */
 export const site = {
   name: "Arthavera",
   edition: "2K26",
@@ -10,10 +10,21 @@ export const site = {
     { href: "/", label: "Beranda" },
     { href: "/photobooth/order", label: "Photobooth" },
   ],
+  juknisUrl: "https://arthavera-2026.carrd.co/",
   sponsor: { name: "Pixl Moment", role: "Official Photobooth Partner" },
+  socials: {
+    event: [
+      { platform: "instagram", handle: "@osissmenda", href: "https://www.instagram.com/osissmenda/", label: "Instagram OSIS Smenda" },
+      { platform: "tiktok", handle: "@osissmenda", href: "https://www.tiktok.com/@osissmenda", label: "TikTok OSIS Smenda" },
+    ],
+    sponsor: [
+      { platform: "instagram", handle: "@pixlmoment", href: "https://www.instagram.com/pixlmoment/", label: "Instagram Pixl Moment" },
+      { platform: "tiktok", handle: "@pixlgroup", href: "https://www.tiktok.com/@pixlgroup", label: "TikTok Pixl Group" },
+    ],
+  },
   performances: [
     "Banjari", "Tari", "Mas Mbak Smenda", "Flashmob", "Pencak Organisasi", "Cheerleader",
-    "Dance Siswa", "Paskib", "Literasi", "Solo Vocal", "Solo Dance", "Supporter Smenda",
+    "Dance Siswa", "Paskib", "Literasi", "Solo Vocal",
     "Band Siswa", "Band Guru", "Guest Star Band", "Guest Star DJ",
   ],
 } as const;
