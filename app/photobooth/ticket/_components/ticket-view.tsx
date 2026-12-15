@@ -67,12 +67,14 @@ export function TicketView() {
       };
       const storedTicket = parseStoredTicket(parsed.ticket);
       const storedOrder = parseStoredOrder(parsed.order);
+      const ticketId = storedTicket?.id;
+      const orderId = storedOrder?.id;
       const targetOrderId = isValidUuid(parsed.urlOrderId)
         ? parsed.urlOrderId.trim()
-        : isValidUuid(storedTicket?.id)
-          ? storedTicket.id
-          : isValidUuid(storedOrder?.id)
-            ? storedOrder.id
+        : isValidUuid(ticketId)
+          ? ticketId
+          : isValidUuid(orderId)
+            ? orderId
             : null;
       return {
         storedTicket,
