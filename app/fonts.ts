@@ -5,7 +5,7 @@
  * |----------------|------------------------------|---------------------|---------------------------------------|
  * | font-display   | EFCO Brookshire              | local (app/fonts)   | Logo "ARTHAVERA", hero title only     |
  * | font-script    | New Romantics                | local (app/fonts)   | Taglines ("Take the Throne…")         |
- * | font-heading   | Cinzel Decorative            | Google              | Section titles h2–h3                  |
+ * | font-heading   | Cinzel Decorative            | Google              | Section titles h2-h3                  |
  * | font-serif     | Alegreya                     | Google              | MAIN font: body text, paragraphs      |
  * | font-label     | Alegreya SC                  | Google              | Buttons, labels, nav, badges          |
  */
@@ -24,8 +24,32 @@ export const fontScript = localFont({
   display: "swap",
   fallback: ["Georgia", "serif"],
 });
-export const fontHeading = Cinzel_Decorative({ variable: "--font-oilvare", subsets: ["latin"], weight: ["400", "700"], display: "swap" });
-export const fontSerif = Alegreya({ variable: "--font-alegreya", subsets: ["latin"], weight: ["400", "500", "700"], style: ["normal", "italic"], display: "swap" });
-export const fontLabel = Alegreya_SC({ variable: "--font-alegreya-sc", subsets: ["latin"], weight: ["500", "700"], display: "swap" });
+export const fontHeading = Cinzel_Decorative({
+  variable: "--font-oilvare",
+  subsets: ["latin"],
+  weight: ["400", "700"],
+  display: "swap",
+});
+export const fontSerif = Alegreya({
+  variable: "--font-alegreya",
+  subsets: ["latin"],
+  weight: ["400", "500", "700"],
+  style: ["normal", "italic"],
+  display: "swap",
+});
+export const fontLabel = Alegreya_SC({
+  variable: "--font-alegreya-sc",
+  subsets: ["latin"],
+  weight: ["500", "700"],
+  display: "swap",
+});
 
-export const fontVariables = [fontDisplay, fontScript, fontHeading, fontSerif, fontLabel].map((f) => f.variable).join(" ");
+export const fontVariables = [
+  fontDisplay,
+  fontScript,
+  fontHeading,
+  fontSerif,
+  fontLabel,
+]
+  .map((f) => f.variable)
+  .join(" ");
