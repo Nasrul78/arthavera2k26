@@ -3,124 +3,272 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { photoboothConfig, formatIDR } from "@/config/photobooth";
+import { useRouter } from "next/navigation";
+import { photoboothConfig } from "@/config/photobooth";
 import { art, site } from "@/config/site";
-import { createTicket, type Order, type Ticket } from "@/lib/photobooth/order";
-import { Button, Icon } from "@/components/ui";
-import { PhotoboothSteps } from "../../_components/photobooth-steps";
+import {
+  createPreviewTicket,
+  isValidUuid,
+  parseStoredOrder,
+  parseStoredTicket,
+  readAdminDevBypass,
+  syncAdminDevBypassStorage,
+  type Order,
+  type Ticket,
+} from "@/lib/photobooth/order";
+import { Button, Icon, LoadingScreen } from "@/components/ui";
+import { QrMatrixSvg } from "../../_components/qr-matrix";
 
+const SSR_SENTINEL = "__SSR__";
 const subscribeStorage = () => () => {};
-const getServerSnapshot = () => null;
+const getServerSnapshot = () => SSR_SENTINEL;
 
-function readStoragePair(): string | null {
+function readStoragePair(): string {
+  let ticket: string | null = null;
+  let order: string | null = null;
+  let urlOrderId: string | null = null;
   try {
-    const ticket = sessionStorage.getItem(photoboothConfig.ticketStorageKey);
-    const order = sessionStorage.getItem(photoboothConfig.storageKey);
-    return JSON.stringify({ ticket, order });
+    ticket = sessionStorage.getItem(photoboothConfig.ticketStorageKey);
+    order = sessionStorage.getItem(photoboothConfig.storageKey);
   } catch {
-    return null;
+    ticket = null;
+    order = null;
   }
+  try {
+    urlOrderId = new URLSearchParams(window.location.search).get("id");
+  } catch {
+    urlOrderId = null;
+  }
+  return JSON.stringify({ ticket, order, urlOrderId, bypass: readAdminDevBypass() });
 }
 
-const DEMO_BASE = photoboothConfig.package.price;
-const DEMO_UNIQUE_CODE = 107;
-
-const DEMO_ORDER: Order = {
-  name: "Lucy Pevensie",
-  whatsapp: "6281234567890",
-  email: "lucy@narnia.id",
-  groupSize: 2,
-  socialConsent: true,
-  packageId: photoboothConfig.package.id,
-  basePrice: DEMO_BASE,
-  uniqueCode: DEMO_UNIQUE_CODE,
-  total: DEMO_BASE + DEMO_UNIQUE_CODE,
-  createdAt: "2026-12-22T02:00:00.000Z",
-};
-
-const DEMO_TICKET: Ticket = {
-  ...DEMO_ORDER,
-  queueNumber: "A-007",
-  ticketCode: "AV26-PB-007",
-  paidAt: "2026-12-22T02:05:00.000Z",
-  paymentMethod: photoboothConfig.payment.method,
-};
-
-function formatPaidAt(iso: string) {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "-";
-  return new Intl.DateTimeFormat("id-ID", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(d);
-}
-
-const CELEBRATION_MS = 1900;
+const CELEBRATION_MS = 1800;
 
 export function TicketView() {
+  const router = useRouter();
   const rawPair = useSyncExternalStore(subscribeStorage, readStoragePair, getServerSnapshot);
+  const hydrated = rawPair !== SSR_SENTINEL;
 
-  const { ticket, isDemo } = useMemo<{ ticket: Ticket; isDemo: boolean }>(() => {
-    if (!rawPair) return { ticket: DEMO_TICKET, isDemo: true };
-    try {
-      const parsed = JSON.parse(rawPair) as { ticket: string | null; order: string | null };
-      if (parsed.ticket) {
-        return { ticket: JSON.parse(parsed.ticket) as Ticket, isDemo: false };
-      }
-      if (parsed.order) {
-        return { ticket: createTicket(JSON.parse(parsed.order) as Order), isDemo: false };
-      }
-    } catch {
-      // fall back to demo ticket when storage is corrupted
+  const snapshot = useMemo(() => {
+    if (!hydrated) {
+      return {
+        storedTicket: null,
+        storedOrder: null,
+        targetOrderId: null,
+        bypass: false,
+      };
     }
-    return { ticket: DEMO_TICKET, isDemo: true };
-  }, [rawPair]);
+    try {
+      const parsed = JSON.parse(rawPair) as {
+        ticket: string | null;
+        order: string | null;
+        urlOrderId: string | null;
+        bypass: boolean;
+      };
+      const storedTicket = parseStoredTicket(parsed.ticket);
+      const storedOrder = parseStoredOrder(parsed.order);
+      const targetOrderId = isValidUuid(parsed.urlOrderId)
+        ? parsed.urlOrderId.trim()
+        : isValidUuid(storedTicket?.id)
+          ? storedTicket.id
+          : isValidUuid(storedOrder?.id)
+            ? storedOrder.id
+            : null;
+      return {
+        storedTicket,
+        storedOrder,
+        targetOrderId,
+        bypass: parsed.bypass,
+      };
+    } catch {
+      return {
+        storedTicket: null,
+        storedOrder: null,
+        targetOrderId: null,
+        bypass: false,
+      };
+    }
+  }, [hydrated, rawPair]);
+
+  const [remoteState, setRemoteState] = useState<{
+    fetchedId: string;
+    order: Order | null;
+    ticket: Ticket | null;
+  } | null>(null);
+
+  const matchingStoredTicket =
+    snapshot.storedTicket &&
+    (!snapshot.targetOrderId || snapshot.storedTicket.id === snapshot.targetOrderId)
+      ? snapshot.storedTicket
+      : null;
+
+  const isFetchingTicket = Boolean(
+    snapshot.targetOrderId &&
+      !matchingStoredTicket &&
+      remoteState?.fetchedId !== snapshot.targetOrderId,
+  );
+
+  const ticket = useMemo<Ticket | null>(() => {
+    if (!hydrated) return null;
+    if (
+      snapshot.targetOrderId &&
+      remoteState?.fetchedId === snapshot.targetOrderId &&
+      remoteState.ticket
+    ) {
+      return remoteState.ticket;
+    }
+    if (matchingStoredTicket) return matchingStoredTicket;
+    if (!isFetchingTicket && snapshot.bypass) {
+      return createPreviewTicket(remoteState?.order ?? snapshot.storedOrder);
+    }
+    return null;
+  }, [hydrated, snapshot, remoteState, matchingStoredTicket, isFetchingTicket]);
+
+  const unpaidOrder = useMemo<Order | null>(() => {
+    if (
+      snapshot.targetOrderId &&
+      remoteState?.fetchedId === snapshot.targetOrderId
+    ) {
+      return remoteState.order && !remoteState.ticket ? remoteState.order : null;
+    }
+    return snapshot.storedOrder;
+  }, [snapshot, remoteState]);
+
+  useEffect(() => {
+    syncAdminDevBypassStorage();
+  }, []);
+
+  useEffect(() => {
+    const orderId = snapshot.targetOrderId;
+    if (!hydrated || !orderId) return;
+
+    let cancelled = false;
+    fetch(`/api/photobooth/orders/${encodeURIComponent(orderId)}`, {
+      cache: "no-store",
+    })
+      .then(async (res) => {
+        if (cancelled) return;
+        if (!res.ok) {
+          setRemoteState({ fetchedId: orderId, order: null, ticket: null });
+          return;
+        }
+        const data = (await res.json()) as { order: Order; ticket: Ticket | null };
+        if (cancelled) return;
+        try {
+          sessionStorage.setItem(photoboothConfig.storageKey, JSON.stringify(data.order));
+          if (data.ticket) {
+            sessionStorage.setItem(photoboothConfig.ticketStorageKey, JSON.stringify(data.ticket));
+          }
+        } catch {
+          // Ignore storage errors
+        }
+        setRemoteState({ fetchedId: orderId, order: data.order, ticket: data.ticket });
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setRemoteState({ fetchedId: orderId, order: null, ticket: null });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrated, snapshot.targetOrderId]);
+
+  useEffect(() => {
+    if (!hydrated || isFetchingTicket || ticket) return;
+    if (unpaidOrder?.id) {
+      router.replace(`/photobooth/payment?id=${encodeURIComponent(unpaidOrder.id)}`);
+    } else {
+      router.replace(unpaidOrder ? "/photobooth/payment" : "/photobooth/order");
+    }
+  }, [hydrated, isFetchingTicket, ticket, unpaidOrder, router]);
 
   const [showTicket, setShowTicket] = useState(false);
 
   useEffect(() => {
+    if (!ticket) return;
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     const timer = window.setTimeout(() => setShowTicket(true), reduced ? 450 : CELEBRATION_MS);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [ticket]);
 
-  const { event, package: pkg } = photoboothConfig;
+  if (!hydrated || isFetchingTicket || !ticket) {
+    return (
+      <LoadingScreen
+        fullScreen={false}
+        className="min-h-0 py-8"
+        label={
+          !hydrated || isFetchingTicket
+            ? "Memeriksa status pembayaran..."
+            : unpaidOrder
+              ? "Pembayaran belum masuk. Mengalihkan ke halaman QRIS..."
+              : "Data pemesan belum ada. Mengalihkan ke formulir..."
+        }
+      />
+    );
+  }
 
   if (!showTicket) {
     return (
       <section
         aria-live="polite"
-        aria-label="Pembayaran terkonfirmasi"
-        className="mx-auto flex min-h-[28rem] w-full max-w-md flex-col items-center justify-center gap-6 py-12 text-center"
+        aria-busy="true"
+        aria-label="Pembayaran masuk"
+        className="flex w-full max-w-sm flex-col items-center justify-center gap-5 text-center"
       >
         <div className="motion-safe:animate-[float_1.8s_ease-in-out_infinite]">
-          <div className="relative grid size-32 place-items-center">
+          <div
+            role="progressbar"
+            aria-label="Menyiapkan tiket"
+            className="relative grid size-28 place-items-center"
+          >
+            <svg
+              viewBox="0 0 112 112"
+              className="absolute inset-0 size-full -rotate-90 motion-safe:animate-[ring-spin-progressive_1.75s_cubic-bezier(0.4,0,0.2,1)_forwards]"
+              aria-hidden
+            >
+              <circle
+                cx="56"
+                cy="56"
+                r="52"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="3"
+                className="text-crimson-800"
+              />
+              <circle
+                cx="56"
+                cy="56"
+                r="52"
+                pathLength={100}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeDasharray="100"
+                className="text-gold-300 drop-shadow-[0_0_8px_var(--color-gold-400)] motion-safe:animate-[ring-fill-progressive_1.75s_cubic-bezier(0.4,0,0.2,1)_forwards]"
+              />
+            </svg>
             <span
               aria-hidden
-              className="absolute inset-0 rounded-full border-2 border-dashed border-gold-300/80 motion-safe:animate-[spin_3s_linear_infinite]"
+              className="absolute inset-2 rounded-full border border-gold-400/45 shadow-glow-gold"
             />
-            <span
-              aria-hidden
-              className="absolute inset-2.5 rounded-full border border-gold-400/50 shadow-glow-gold"
-            />
-            <div className="grid size-22 place-items-center rounded-full border-2 border-gold-200 bg-forest-500 text-parchment-50 shadow-emboss motion-safe:animate-[check-spin_0.95s_var(--ease-royal)_both]">
-              <Icon name="check" size={44} />
+            <div className="grid size-20 place-items-center rounded-full border-2 border-gold-300 bg-banner text-parchment-50 shadow-emboss motion-safe:animate-[check-spin_0.95s_var(--ease-royal)_both]">
+              <Icon name="check" size={40} />
             </div>
           </div>
         </div>
 
-        <div className="space-y-1.5">
-          <h1 className="font-heading text-2xl text-parchment-50 sm:text-3xl">Pembayaran Terkonfirmasi!</h1>
-          <p className="font-label text-base text-gold-300">Menyiapkan tiket &amp; nomor antrean...</p>
+        <div className="space-y-1">
+          <h1 className="font-heading text-2xl text-parchment-50">Pembayaran Masuk!</h1>
+          <p className="font-label text-sm text-gold-300">Menyiapkan tiket dan nomor antreanmu...</p>
         </div>
 
         <button
           type="button"
           onClick={() => setShowTicket(true)}
-          className="text-sm text-parchment-400 underline underline-offset-4 hover:text-parchment-100 transition-colors"
+          className="cursor-pointer text-xs text-parchment-400 underline underline-offset-4 transition-colors hover:text-parchment-100"
         >
           Lewati animasi
         </button>
@@ -128,132 +276,99 @@ export function TicketView() {
     );
   }
 
+  const { package: pkg } = photoboothConfig;
+
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col items-center gap-6 motion-safe:animate-unfurl">
-      <PhotoboothSteps activeStep={2} className="w-full print:hidden" />
-
-      {rawPair !== null && isDemo && (
-        <div className="flex w-full max-w-lg items-center justify-between gap-3 rounded-sm border border-gold-600/60 bg-crimson-900/70 px-4 py-3 text-sm text-parchment-200 print:hidden">
-          <span>Menampilkan contoh tiket — belum ada pesanan aktif.</span>
-          <Link href="/photobooth/order" className="shrink-0 font-label font-bold text-gold-300 underline underline-offset-4">
-            Pesan Sekarang
-          </Link>
-        </div>
-      )}
-
-      <article className="w-full max-w-lg overflow-hidden rounded-md bg-parchment text-parchment-950 shadow-parchment">
-        {/* Royal crimson pass header */}
-        <header className="flex items-center justify-between gap-3 border-b-2 border-gold-500 bg-banner px-6 py-4 text-parchment-50">
-          <div className="flex items-center gap-3">
-            <Image src={art.logo.src} width={art.logo.w} height={art.logo.h} alt="" className="h-10 w-auto" />
-            <div className="leading-tight">
-              <p className="font-label text-xs tracking-wider text-gold-200">
-                {site.name} {site.edition}
-              </p>
-              <h1 className="font-heading text-lg text-parchment-50">Tiket Photobooth</h1>
-            </div>
-          </div>
-          <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-sm border border-gold-300/70 bg-forest-500 px-2.5 py-1 font-label text-xs font-bold tracking-wider text-parchment-50">
-            <Icon name="check" size={14} /> Lunas · {ticket.paymentMethod}
-          </span>
-        </header>
-
-        {/* Queue number spotlight */}
-        <div className="flex items-center justify-between gap-4 px-6 py-6">
-          <div>
-            <p className="font-label text-xs font-bold tracking-widest text-parchment-700">Nomor Antrean</p>
-            <p className="mt-1 font-label text-5xl font-bold leading-none tracking-wider text-crimson-700 sm:text-6xl">
-              {ticket.queueNumber}
+    <article className="w-full max-w-sm overflow-hidden rounded-md bg-parchment text-parchment-950 shadow-parchment motion-safe:animate-unfurl sm:max-w-md">
+      {/* Compact crimson header */}
+      <header className="flex items-center justify-between gap-3 border-b-2 border-gold-500 bg-banner px-5 py-3 text-parchment-50">
+        <div className="flex items-center gap-2.5">
+          <Image src={art.logo.src} width={art.logo.w} height={art.logo.h} alt="" className="h-9 w-auto" />
+          <div className="leading-tight">
+            <p className="font-label text-[11px] tracking-wider text-gold-200">
+              {site.name} {site.edition}
             </p>
-            <p className="mt-2 font-mono text-xs text-parchment-700">Kode: {ticket.ticketCode}</p>
+            <h1 className="font-heading text-base text-parchment-50">Tiket Photobooth</h1>
           </div>
-          <Image src={art.crown.src} width={art.crown.w} height={art.crown.h} alt="" className="w-20 shrink-0 sm:w-24" />
+        </div>
+      </header>
+
+      {/* Queue number + Ticket QR side-by-side */}
+      <div className="flex items-center justify-between gap-4 px-5 py-4">
+        <div>
+          <p className="font-label text-[11px] font-bold tracking-widest text-parchment-700">Nomor Antrean</p>
+          <p className="mt-1 font-label text-4xl font-bold leading-none tracking-wider text-crimson-700 sm:text-5xl">
+            {ticket.queueNumber}
+          </p>
+          <p className="mt-2 font-mono text-xs text-parchment-700">{ticket.ticketCode}</p>
+        </div>
+        <div className="shrink-0 rounded-sm border border-parchment-400 bg-parchment-50 p-2 shadow-xs">
+          <QrMatrixSvg
+            seed={ticket.ticketCode}
+            className="size-24 sm:size-28"
+            ariaLabel={`Kode QR tiket ${ticket.ticketCode}`}
+          />
+        </div>
+      </div>
+
+      {/* Perforated tear-off divider */}
+      <div className="relative flex items-center">
+        <span aria-hidden className="absolute -left-2.5 size-5 rounded-full bg-crimson-950 print:bg-white" />
+        <hr className="w-full border-t-2 border-dashed border-parchment-500" />
+        <span aria-hidden className="absolute -right-2.5 size-5 rounded-full bg-crimson-950 print:bg-white" />
+      </div>
+
+      {/* Essential identification + Red LUNAS ink stamp */}
+      <div className="px-5 py-3.5 text-sm">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="font-label text-[11px] font-bold tracking-wider text-parchment-700">
+              Nama Pemesan
+            </p>
+            <p className="truncate text-base font-bold text-parchment-950">
+              {ticket.name}
+            </p>
+          </div>
+
+          <div
+            aria-label="Status pembayaran: Lunas"
+            className="relative inline-flex shrink-0 -rotate-6 select-none items-center justify-center rounded-xs border-[2.5px] border-crimson-700 bg-crimson-700/[0.06] px-3 py-1 text-crimson-700 shadow-[inset_0_0_0_1.5px_var(--color-parchment-100),inset_0_0_0_2.5px_var(--color-crimson-700)] motion-safe:animate-[stamp-lunas_0.42s_var(--ease-royal)_0.58s_both]"
+          >
+            <span className="font-label text-sm font-bold uppercase tracking-[0.22em] leading-none sm:text-base">
+              Lunas
+            </span>
+          </div>
         </div>
 
-        {/* Perforated ticket divider */}
-        <div className="relative flex items-center">
-          <span aria-hidden className="absolute -left-3 size-6 rounded-full bg-crimson-950 print:bg-white" />
-          <hr className="w-full border-t-2 border-dashed border-parchment-500" />
-          <span aria-hidden className="absolute -right-3 size-6 rounded-full bg-crimson-950 print:bg-white" />
-        </div>
-
-        {/* Customer & identification details */}
-        <dl className="grid gap-x-6 gap-y-4 px-6 py-6 sm:grid-cols-2">
+        <dl className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-2.5">
           <div>
-            <dt className="font-label text-xs font-bold tracking-wider text-parchment-700">Nama Pemesan</dt>
-            <dd className="break-words text-lg font-bold text-parchment-950">{ticket.name}</dd>
-          </div>
-          <div>
-            <dt className="font-label text-xs font-bold tracking-wider text-parchment-700">WhatsApp</dt>
-            <dd className="text-lg font-medium text-parchment-950">+{ticket.whatsapp}</dd>
-          </div>
-          <div className="sm:col-span-2">
-            <dt className="font-label text-xs font-bold tracking-wider text-parchment-700">Email</dt>
-            <dd className="break-all text-base text-parchment-900">{ticket.email}</dd>
-          </div>
-          <div>
-            <dt className="font-label text-xs font-bold tracking-wider text-parchment-700">Paket &amp; Nominal Dibayar</dt>
+            <dt className="font-label text-[11px] font-bold tracking-wider text-parchment-700">
+              WhatsApp
+            </dt>
             <dd className="font-medium text-parchment-950">
-              {pkg.name} · <span className="font-bold text-crimson-700">{formatIDR(ticket.total)}</span>
-              {ticket.uniqueCode ? (
-                <span className="block text-xs text-parchment-700">
-                  ({formatIDR(ticket.basePrice ?? pkg.price)} + kode unik {ticket.uniqueCode})
-                </span>
-              ) : null}
+              +{ticket.whatsapp}
             </dd>
           </div>
           <div>
-            <dt className="font-label text-xs font-bold tracking-wider text-parchment-700">Jumlah Orang</dt>
-            <dd className="font-medium text-parchment-950">{ticket.groupSize} orang</dd>
-          </div>
-          <div>
-            <dt className="font-label text-xs font-bold tracking-wider text-parchment-700">Jadwal</dt>
-            <dd className="text-sm text-parchment-900">
-              {event.dateLabel} · {event.hours}
-            </dd>
-          </div>
-          <div>
-            <dt className="font-label text-xs font-bold tracking-wider text-parchment-700">Lokasi Booth</dt>
-            <dd className="text-sm text-parchment-900">{event.location}</dd>
-          </div>
-          <div>
-            <dt className="font-label text-xs font-bold tracking-wider text-parchment-700">Izin Sosmed</dt>
-            <dd className="text-sm text-parchment-900">{ticket.socialConsent ? "Bersedia" : "Tidak"}</dd>
-          </div>
-          <div>
-            <dt className="font-label text-xs font-bold tracking-wider text-parchment-700">Terkonfirmasi</dt>
-            <dd className="text-sm text-parchment-900" suppressHydrationWarning>
-              {formatPaidAt(ticket.paidAt)}
+            <dt className="font-label text-[11px] font-bold tracking-wider text-parchment-700">
+              Sesi
+            </dt>
+            <dd className="font-medium text-parchment-950">
+              {pkg.name} · {ticket.groupSize} org
             </dd>
           </div>
         </dl>
-
-        {/* Ticket stub footer */}
-        <div className="border-t-2 border-dashed border-parchment-500 bg-parchment-100/90 px-6 py-4">
-          <p className="flex items-start gap-2 text-sm text-parchment-800">
-            <Icon name="info" size={16} className="mt-0.5 shrink-0 text-crimson-700" />
-            Simpan atau screenshot tiket ini dan tunjukkan kepada panitia di booth sesuai urutan antrean.
-          </p>
-          <div className="mt-4 flex flex-col gap-2.5 sm:flex-row print:hidden">
-            <Button type="button" variant="royal" fullWidth onClick={() => window.print()}>
-              <Icon name="download" size={18} /> Cetak Tiket
-            </Button>
-            <Link href="/photobooth/order" className="btn-gold w-full">
-              Pesan Lagi
-            </Link>
-          </div>
-        </div>
-      </article>
-
-      <div className="flex w-full max-w-lg items-center justify-between px-1 text-sm text-parchment-300 print:hidden">
-        <Link href="/" className="inline-flex items-center gap-1 hover:text-gold-300 transition-colors">
-          <Icon name="chevronLeft" size={16} /> Kembali ke Beranda
-        </Link>
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-parchment-400">Partner</span>
-          <Image src={art.pixl.src} width={art.pixl.w} height={art.pixl.h} alt={site.sponsor.name} className="h-5 w-auto opacity-90" />
-        </div>
       </div>
-    </div>
+
+      {/* Compact print / back actions */}
+      <div className="flex items-center justify-between gap-3 border-t border-parchment-400/80 bg-parchment-100/85 px-5 py-3 print:hidden">
+        <Button type="button" variant="royal" className="px-4 py-2 text-sm" onClick={() => window.print()}>
+          <Icon name="download" size={16} /> Simpan / Cetak
+        </Button>
+        <Link href="/" className="font-label text-xs font-bold text-parchment-800 underline underline-offset-4 hover:text-crimson-700">
+          Beranda
+        </Link>
+      </div>
+    </article>
   );
 }

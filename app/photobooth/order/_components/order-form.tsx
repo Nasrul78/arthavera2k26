@@ -3,7 +3,13 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { photoboothConfig, formatIDR } from "@/config/photobooth";
-import { toOrder, validateOrder, type Order, type OrderInput } from "@/lib/photobooth/order";
+import {
+  parseStoredOrder,
+  validateOrder,
+  type Order,
+  type OrderErrors,
+  type OrderInput,
+} from "@/lib/photobooth/order";
 import { Button, Checkbox, Field, Icon, NumberStepper, SectionCard, TextInput, describedBy } from "@/components/ui";
 
 const initial: OrderInput = {
@@ -19,37 +25,96 @@ export function OrderForm() {
   const [values, setValues] = useState<OrderInput>(initial);
   const [touched, setTouched] = useState<Partial<Record<keyof OrderInput, boolean>>>({});
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [serverErrors, setServerErrors] = useState<OrderErrors>({});
+  const [draftOrderId, setDraftOrderId] = useState<string | undefined>(undefined);
   const [order, setOrder] = useState<Order | null>(null);
   const { group, package: pkg, storageKey, ticketStorageKey } = photoboothConfig;
 
-  const allErrors = validateOrder(values);
-  const isValid = Object.keys(allErrors).length === 0;
-  const fieldError = (key: keyof OrderInput) => (submitted || touched[key] ? allErrors[key] : undefined);
+  const clientErrors = validateOrder(values);
+  const isValid = Object.keys(clientErrors).length === 0;
+  const fieldError = (key: keyof OrderInput) =>
+    serverErrors[key] ?? (submitted || touched[key] ? clientErrors[key] : undefined);
 
   const update = <K extends keyof OrderInput>(key: K, value: OrderInput[K]) => {
     setValues((prev) => ({ ...prev, [key]: value }));
+    if (serverErrors[key]) {
+      setServerErrors((prev) => ({ ...prev, [key]: undefined }));
+    }
+    if (submitError) setSubmitError(null);
   };
 
   const markTouched = (key: keyof OrderInput) => {
     setTouched((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
   };
 
-  const onSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setSubmitted(true);
+    setSubmitError(null);
+    setServerErrors({});
+
     if (!isValid) {
-      document.getElementById(Object.keys(allErrors)[0])?.focus();
+      document.getElementById(Object.keys(clientErrors)[0])?.focus();
       return;
     }
-    const result = toOrder(values);
-    sessionStorage.setItem(storageKey, JSON.stringify(result));
-    sessionStorage.removeItem(ticketStorageKey);
-    setOrder(result);
+
+    let existingId = draftOrderId;
+    if (!existingId) {
+      try {
+        const prev = parseStoredOrder(sessionStorage.getItem(storageKey));
+        if (prev?.status !== "paid" && prev?.id) {
+          existingId = prev.id;
+        }
+      } catch {
+        // Ignore storage errors
+      }
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/photobooth/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...values, orderId: existingId }),
+      });
+
+      const data = (await res.json().catch(() => ({}))) as {
+        order?: Order;
+        error?: string;
+        errors?: OrderErrors;
+      };
+
+      if (!res.ok || !data.order) {
+        if (data.errors) setServerErrors(data.errors);
+        setSubmitError(data.error ?? "Gagal menyimpan pesanan. Silakan coba lagi.");
+        return;
+      }
+
+      try {
+        sessionStorage.setItem(storageKey, JSON.stringify(data.order));
+        sessionStorage.removeItem(ticketStorageKey);
+      } catch {
+        // Ignore storage errors
+      }
+
+      setDraftOrderId(data.order.id);
+      setOrder(data.order);
+    } catch {
+      setSubmitError("Koneksi terputus saat menyimpan pesanan. Periksa jaringan lalu coba lagi.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   if (order) {
+    const paymentHref = order.id
+      ? `/photobooth/payment?id=${encodeURIComponent(order.id)}`
+      : "/photobooth/payment";
+
     return (
-      <SectionCard eyebrow="Langkah 1 dari 3" title="Periksa data kamu">
+      <SectionCard eyebrow="Langkah 1 dari 3" title="Periksa data pesanan">
         <dl className="grid gap-4 sm:grid-cols-2">
           {[
             ["Nama", order.name],
@@ -57,7 +122,7 @@ export function OrderForm() {
             ["Email", order.email],
             ["Jumlah Orang", `${order.groupSize} orang`],
             ["Paket", pkg.name],
-            ["Tampil di media sosial", order.socialConsent ? "Bersedia" : "Tidak"],
+            ["Izin publikasi medsos", order.socialConsent ? "Bersedia" : "Tidak"],
           ].map(([label, value]) => (
             <div key={label} className="rounded-sm bg-crimson-950/60 p-4">
               <dt className="text-sm text-parchment-400">{label}</dt>
@@ -84,7 +149,7 @@ export function OrderForm() {
           <Button type="button" variant="ghost" onClick={() => setOrder(null)}>
             <Icon name="chevronLeft" size={18} /> Ubah Data
           </Button>
-          <Link href="/photobooth/payment" className="btn-gold">
+          <Link href={paymentHref} className="btn-gold">
             Lanjut ke Pembayaran <Icon name="arrowRight" size={18} />
           </Link>
         </div>
@@ -106,7 +171,7 @@ export function OrderForm() {
             id="name"
             name="name"
             autoComplete="name"
-            placeholder="Nama anda"
+            placeholder="Nama lengkapmu"
             value={values.name}
             invalid={!!nameError}
             onChange={(e) => update("name", e.target.value)}
@@ -115,7 +180,7 @@ export function OrderForm() {
           />
         </Field>
 
-        <Field id="whatsapp" label="Nomor WhatsApp" required error={whatsappError} hint="Soft copy foto & nomor antrean dikirim ke nomor ini.">
+        <Field id="whatsapp" label="Nomor WhatsApp" required error={whatsappError} hint="Kami mengirim nomor antrean dan soft copy foto ke nomor ini.">
           <TextInput
             id="whatsapp"
             name="whatsapp"
@@ -147,7 +212,7 @@ export function OrderForm() {
           />
         </Field>
 
-        <Field id="groupSize" label="Jumlah Orang" required error={groupSizeError} hint={`Maksimal ${group.max} orang per sesi.`}>
+        <Field id="groupSize" label="Jumlah Orang" required error={groupSizeError} hint={`Satu sesi muat hingga ${group.max} orang.`}>
           <NumberStepper
             id="groupSize"
             value={values.groupSize}
@@ -170,8 +235,8 @@ export function OrderForm() {
           name="socialConsent"
           checked={values.socialConsent}
           onChange={(e) => update("socialConsent", e.target.checked)}
-          label="Saya bersedia foto ditampilkan di media sosial Arthavera."
-          description="Opsional. Kamu tetap mendapat foto meski tidak dicentang."
+          label="Izinkan panitia mengunggah hasil foto kami ke media sosial Arthavera."
+          description="Opsional. Lewati kotak ini jika ingin fotomu tetap pribadi."
         />
         <Checkbox
           id="agreeTerms"
@@ -182,12 +247,24 @@ export function OrderForm() {
             update("agreeTerms", e.target.checked);
           }}
           error={agreeTermsError}
-          label={
-            <>Saya memahami sesi berlaku pada <strong>{photoboothConfig.event.dateLabel}</strong> dengan sistem antrean dan pembayaran via QRIS.</>
-          }
+          label={`Saya setuju sesi foto hanya berlaku pada ${photoboothConfig.event.dateLabel} dengan sistem antrean di tempat dan pembayaran QRIS.`}
         />
 
-        <Button type="submit" variant="royal" fullWidth disabled={!isValid} className="mt-2 h-13 text-lg">
+        {submitError && (
+          <p role="alert" className="flex items-center gap-2 rounded-sm border border-crimson-500/60 bg-crimson-950/80 px-3.5 py-2.5 text-sm text-crimson-200">
+            <Icon name="warning" size={16} className="shrink-0 text-gold-300" />
+            <span>{submitError}</span>
+          </p>
+        )}
+
+        <Button
+          type="submit"
+          variant="royal"
+          fullWidth
+          loading={submitting}
+          disabled={!isValid || submitting}
+          className="mt-2 h-13 text-lg"
+        >
           Lanjutkan
         </Button>
       </form>
