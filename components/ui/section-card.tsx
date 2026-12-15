@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-/** Plain content panel. Keep ornament out of here — decoration belongs to page art. */
+/** Plain content panel. Keep ornament out of here; decoration belongs to page art. */
 export function SectionCard({
   title, eyebrow, children, className,
 }: { title?: ReactNode; eyebrow?: ReactNode; children: ReactNode; className?: string }) {

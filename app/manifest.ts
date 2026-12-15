@@ -4,9 +4,9 @@ import { palette } from "@/lib/theme";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: `${site.name} ${site.edition} — ${site.tagline}`,
+    name: `${site.name} ${site.edition}. ${site.tagline}`,
     short_name: `${site.name} ${site.edition}`,
-    description: `${site.subtitle} · ${site.dateLabel} di ${site.location}.`,
+    description: `${site.subtitle}, ${site.dateLabel} di ${site.location}.`,
     start_url: "/",
     display: "standalone",
     background_color: palette.crimson[950],

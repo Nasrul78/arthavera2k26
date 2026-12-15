@@ -15,8 +15,8 @@ const siteUrl =
       ? `https://${process.env.VERCEL_URL}`
       : "http://localhost:3000");
 
-const defaultTitle = `${site.name} ${site.edition} — ${site.tagline}`;
-const defaultDescription = `${site.subtitle} · ${site.dateLabel} di ${site.location}. ${site.tagline}`;
+const defaultTitle = `${site.name} ${site.edition}. ${site.tagline}`;
+const defaultDescription = `${site.subtitle}, ${site.dateLabel} di ${site.location}. ${site.tagline}`;
 
 export const viewport: Viewport = {
   themeColor: palette.crimson[950],
@@ -41,7 +41,7 @@ export const metadata: Metadata = {
     "Medieval",
     "Narnia",
   ],
-  authors: [{ name: `Panitia ${site.name} ${site.edition} — SMKN 2 Buduran` }],
+  authors: [{ name: `Panitia ${site.name} ${site.edition}, SMKN 2 Buduran` }],
   creator: `Panitia ${site.name} ${site.edition}`,
   publisher: "SMKN 2 Buduran",
   formatDetection: {

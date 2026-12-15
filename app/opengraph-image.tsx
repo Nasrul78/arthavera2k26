@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { site } from "@/config/site";
 import { palette } from "@/lib/theme";
 
-export const alt = `${site.name} ${site.edition} — ${site.tagline}`;
+export const alt = `${site.name} ${site.edition}. ${site.tagline}`;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 

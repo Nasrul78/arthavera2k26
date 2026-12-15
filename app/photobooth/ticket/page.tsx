@@ -3,7 +3,7 @@ import { site } from "@/config/site";
 import { TicketView } from "./_components/ticket-view";
 
 export const metadata: Metadata = {
-  title: "Tiket Antrean - Photobooth",
+  title: "Tiket Antrean Photobooth",
   description: `Tiket dan nomor antrean photobooth ${site.name} ${site.edition}.`,
   alternates: { canonical: "/photobooth/ticket" },
   robots: { index: false, follow: false },
@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function PhotoboothTicketPage() {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center px-4 py-8 sm:px-6 sm:py-10">
+    <main className="mx-auto flex h-[calc(100dvh-4rem-1px)] w-full max-w-xl flex-col items-center justify-center overflow-y-auto px-4 py-3 sm:h-[calc(100dvh-5rem-1px)] sm:px-6">
       <TicketView />
     </main>
   );

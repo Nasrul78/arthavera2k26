@@ -6,7 +6,7 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-gold-700/40 bg-crimson-950/90 backdrop-blur-sm">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:h-20 sm:px-6">
-        <Link href="/" className="flex items-center gap-3" aria-label={`${site.name} ${site.edition} — Beranda`}>
+        <Link href="/" className="flex items-center gap-3" aria-label={`${site.name} ${site.edition}, Beranda`}>
           <Image src={art.logo.src} width={art.logo.w} height={art.logo.h} alt="" preload className="h-11 w-auto sm:h-14" />
           <span className="hidden leading-tight sm:block">
             <span className="block font-label text-lg font-bold text-parchment-50">{site.name} {site.edition}</span>

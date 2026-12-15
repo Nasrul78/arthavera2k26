@@ -1,4 +1,4 @@
-/** JS mirror of the CSS tokens — for canvas, charts, OG images, photobooth frames. */
+/** JS mirror of the CSS tokens for canvas, charts, OG images, and photobooth frames. */
 export const palette = {
   crimson: { 400: "#d82827", 500: "#cd1a19", 600: "#b01614", 700: "#9e0b09", 800: "#7d1916", 900: "#571408", 950: "#300e13" },
   parchment: { 50: "#fdf8ef", 100: "#f7ecd9", 200: "#eed5b4", 300: "#e5cdaf", 400: "#e2cca9", 500: "#c4ab8a", 600: "#a7785a", 700: "#7c5f3c", 800: "#603b26", 900: "#4a2d23", 950: "#2a1912" },
