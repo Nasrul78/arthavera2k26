@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Arthavera 2026 — "Medieval x Narnia" design tokens (Tailwind v4 @theme)
+   Arthavera 2026 ("Medieval x Narnia") design tokens (Tailwind v4 @theme)
    Palette sampled from the official event guidebook PDF
    ========================================================================== */
 
@@ -50,10 +50,10 @@
   --color-ember-700: #86281c;
 
   /* --- Narnian accents (use sparingly) --- */
-  --color-frost-100: #eef4f8;   /* White Witch winter */
+  --color-frost-100: #eef4f8; /* White Witch winter */
   --color-frost-300: #b9d0de;
   --color-frost-500: #6f93ab;
-  --color-forest-300: #8fae7e;  /* Spring returns */
+  --color-forest-300: #8fae7e; /* Spring returns */
   --color-forest-500: #4f6f43;
   --color-forest-700: #2e4428;
 
@@ -81,7 +81,8 @@
 
   /* --- Shadows --- */
   --shadow-parchment: 0 1px 0 #fff8 inset, 0 8px 24px -8px #4a2d2366;
-  --shadow-emboss: 0 1px 0 #ffffff55 inset, 0 -2px 0 #00000033 inset, 0 4px 10px -2px #300e1366;
+  --shadow-emboss:
+    0 1px 0 #ffffff55 inset, 0 -2px 0 #00000033 inset, 0 4px 10px -2px #300e1366;
   --shadow-glow-gold: 0 0 0 1px #cf9d3c, 0 0 24px -4px #dfb75aaa;
   --shadow-glow-crimson: 0 0 28px -6px #d82827cc;
 
@@ -92,17 +93,38 @@
   --animate-snowfall: snowfall 12s linear infinite;
 
   @keyframes flicker {
-    0%, 100% { opacity: 1; filter: brightness(1); }
-    45% { opacity: 0.92; filter: brightness(1.08); }
-    55% { opacity: 0.85; filter: brightness(0.95); }
+    0%,
+    100% {
+      opacity: 1;
+      filter: brightness(1);
+    }
+    45% {
+      opacity: 0.92;
+      filter: brightness(1.08);
+    }
+    55% {
+      opacity: 0.85;
+      filter: brightness(0.95);
+    }
   }
   @keyframes unfurl {
-    from { opacity: 0; transform: translateY(-8px) scaleY(0.96); transform-origin: top; }
-    to { opacity: 1; transform: none; }
+    from {
+      opacity: 0;
+      transform: translateY(-8px) scaleY(0.96);
+      transform-origin: top;
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
   }
   @keyframes snowfall {
-    from { transform: translateY(-10vh); }
-    to { transform: translateY(110vh); }
+    from {
+      transform: translateY(-10vh);
+    }
+    to {
+      transform: translateY(110vh);
+    }
   }
 }
 
@@ -138,8 +160,12 @@
 }
 
 @keyframes loading-bar {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(300%); }
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
 }
 
 @keyframes float {
@@ -151,4 +177,33 @@
   0% { opacity: 0; transform: scale(0.45) rotate(-360deg); }
   70% { opacity: 1; transform: scale(1.08) rotate(12deg); }
   100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+
+@keyframes ring-spin-progressive {
+  0% { transform: rotate(-90deg); }
+  100% { transform: rotate(270deg); }
+}
+
+@keyframes ring-fill-progressive {
+  0% { stroke-dashoffset: 96; }
+  100% { stroke-dashoffset: 0; }
+}
+
+@keyframes stamp-lunas {
+  0% {
+    opacity: 0;
+    transform: scale(2.35) rotate(-18deg) translateY(-10px);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.92) rotate(-4deg) translateY(1px);
+  }
+  80% {
+    opacity: 1;
+    transform: scale(1.04) rotate(-7deg) translateY(0);
+  }
+  100% {
+    opacity: 0.92;
+    transform: scale(1) rotate(-6deg) translateY(0);
+  }
 }
