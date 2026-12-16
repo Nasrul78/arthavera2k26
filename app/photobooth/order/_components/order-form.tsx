@@ -1,8 +1,12 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { photoboothConfig, formatIDR } from "@/config/photobooth";
+import {
+  photoboothConfig,
+  formatIDR,
+  formatUniqueCode,
+} from "@/config/photobooth";
 import {
   clearStoredTicket,
   parseStoredOrder,
@@ -22,6 +26,13 @@ const initial: OrderInput = {
   agreeTerms: false,
 };
 
+type QuotaSummary = {
+  paidCount: number;
+  maxFixOrders: number;
+  remaining: number;
+  isFull: boolean;
+};
+
 export function OrderForm() {
   const [values, setValues] = useState<OrderInput>(initial);
   const [touched, setTouched] = useState<Partial<Record<keyof OrderInput, boolean>>>({});
@@ -31,7 +42,26 @@ export function OrderForm() {
   const [serverErrors, setServerErrors] = useState<OrderErrors>({});
   const [draftOrderId, setDraftOrderId] = useState<string | undefined>(undefined);
   const [order, setOrder] = useState<Order | null>(null);
-  const { group, package: pkg, storageKey } = photoboothConfig;
+  const [quota, setQuota] = useState<QuotaSummary | null>(null);
+  const { group, package: pkg, quota: quotaConfig, storageKey } = photoboothConfig;
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/photobooth/orders", { cache: "no-store" })
+      .then(async (res) => {
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as { quota?: QuotaSummary };
+        if (!cancelled && data.quota) {
+          setQuota(data.quota);
+        }
+      })
+      .catch(() => {
+        // Keep form usable if initial quota check fails; POST enforces server-side
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const clientErrors = validateOrder(values);
   const isValid = Object.keys(clientErrors).length === 0;
@@ -88,6 +118,14 @@ export function OrderForm() {
       };
 
       if (!res.ok || !data.order) {
+        if (res.status === 409) {
+          setQuota({
+            paidCount: quotaConfig.maxFixOrders,
+            maxFixOrders: quotaConfig.maxFixOrders,
+            remaining: 0,
+            isFull: true,
+          });
+        }
         if (data.errors) setServerErrors(data.errors);
         setSubmitError(data.error ?? "Gagal menyimpan pesanan. Silakan coba lagi.");
         return;
@@ -133,7 +171,7 @@ export function OrderForm() {
             <span>{formatIDR(order.basePrice)}</span>
           </div>
           <div className="flex items-center justify-between">
-            <span>Kode Unik (ID Pembayaran)</span>
+            <span>Kode Unik (ID #{formatUniqueCode(order.uniqueCode)})</span>
             <span className="text-gold-300">+{formatIDR(order.uniqueCode)}</span>
           </div>
         </div>
@@ -153,6 +191,27 @@ export function OrderForm() {
     );
   }
 
+  if (quota?.isFull) {
+    return (
+      <SectionCard eyebrow="Kuota Terpenuhi" title="Tiket Photobooth Telah Habis">
+        <div className="space-y-4 text-parchment-200">
+          <p>
+            Mohon maaf, seluruh kuota{" "}
+            <strong className="font-label text-parchment-50">
+              {quota.maxFixOrders} tiket
+            </strong>{" "}
+            Official Photobooth Arthavera 2K26 telah penuh.
+          </p>
+          <div>
+            <Link href="/" className="btn-gold">
+              <Icon name="chevronLeft" size={18} /> Kembali ke Beranda
+            </Link>
+          </div>
+        </div>
+      </SectionCard>
+    );
+  }
+
   const nameError = fieldError("name");
   const whatsappError = fieldError("whatsapp");
   const groupSizeError = fieldError("groupSize");
@@ -160,6 +219,18 @@ export function OrderForm() {
 
   return (
     <SectionCard eyebrow="Langkah 1 dari 3" title="Data pemesan">
+      {quota && (
+        <div className="mb-5 inline-flex items-center gap-2 rounded-sm border border-gold-600/50 bg-crimson-950/75 px-3 py-1.5 text-sm text-parchment-200">
+          <Icon name="crown" size={15} className="icon-gilded shrink-0" />
+          <span>
+            Sisa kuota:{" "}
+            <strong className="font-label text-parchment-50">
+              {quota.remaining} / {quota.maxFixOrders}
+            </strong>{" "}
+            tiket
+          </span>
+        </div>
+      )}
       <form noValidate onSubmit={onSubmit} className="flex flex-col gap-5">
         <Field id="name" label="Nama Lengkap" required error={nameError}>
           <TextInput

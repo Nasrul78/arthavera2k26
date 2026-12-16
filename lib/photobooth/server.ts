@@ -8,11 +8,12 @@ import {
   photoboothOrders,
   photoboothPaymentEvents,
   photoboothTickets,
+  withDbTransaction,
+  type DbTransaction,
   type PhotoboothOrderRow,
   type PhotoboothTicketRow,
 } from "@/lib/db";
 import {
-  computeUniqueCode,
   isValidUuid,
   normalizeWhatsapp,
   validateOrder,
@@ -25,8 +26,15 @@ import { isPhotoboothOrderOpen } from "./schedule";
 
 /** Pending orders expire after 60 minutes, releasing their 3-digit unique nominal suffix. */
 const PENDING_ORDER_TTL_MS = 60 * 60 * 1000;
-const UNIQUE_CODE_MIN = 101;
-const UNIQUE_CODE_COUNT = 899; // 101..999
+const UNIQUE_CODE_POOL_SIZE = 999; // 001..999
+const CONFIRM_ADVISORY_LOCK_KEY = 20261222;
+
+export type QuotaStatus = {
+  paidCount: number;
+  maxFixOrders: number;
+  remaining: number;
+  isFull: boolean;
+};
 
 export function serializeOrder(row: PhotoboothOrderRow): Order {
   return {
@@ -82,6 +90,26 @@ export function verifySecretToken(provided: string | null, expected: string | un
   return timingSafeEqual(a, b);
 }
 
+/** Return current paid ("fix order") count against photoboothConfig.quota.maxFixOrders (85). */
+export async function getPhotoboothQuotaStatus(): Promise<QuotaStatus> {
+  const db = getDb();
+  const [row] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(photoboothOrders)
+    .where(eq(photoboothOrders.status, "paid"));
+
+  const paidCount = Number(row?.count ?? 0);
+  const maxFixOrders = photoboothConfig.quota.maxFixOrders;
+  const remaining = Math.max(0, maxFixOrders - paidCount);
+
+  return {
+    paidCount,
+    maxFixOrders,
+    remaining,
+    isFull: paidCount >= maxFixOrders,
+  };
+}
+
 /** Mark expired pending orders so their unique nominal codes return to the pool. */
 export async function expireStalePendingOrders(): Promise<void> {
   const db = getDb();
@@ -92,7 +120,11 @@ export async function expireStalePendingOrders(): Promise<void> {
     .where(and(eq(photoboothOrders.status, "pending"), lt(photoboothOrders.expiresAt, now)));
 }
 
-async function pickAvailableUniqueCode(seedInput: string): Promise<number> {
+/**
+ * Allocate the next sequential 3-digit identification code (001, 002, 003, ...)
+ * from PostgreSQL sequence `photobooth_order_code_seq`, skipping any currently active pending code.
+ */
+async function pickNextSequentialUniqueCode(): Promise<number> {
   const db = getDb();
   const activeRows = await db
     .select({ uniqueCode: photoboothOrders.uniqueCode })
@@ -100,12 +132,16 @@ async function pickAvailableUniqueCode(seedInput: string): Promise<number> {
     .where(eq(photoboothOrders.status, "pending"));
 
   const used = new Set(activeRows.map((r) => r.uniqueCode));
-  const preferred = computeUniqueCode(seedInput);
 
-  for (let offset = 0; offset < UNIQUE_CODE_COUNT; offset++) {
-    const candidate =
-      UNIQUE_CODE_MIN + ((preferred - UNIQUE_CODE_MIN + offset) % UNIQUE_CODE_COUNT);
-    if (!used.has(candidate)) return candidate;
+  for (let step = 0; step < UNIQUE_CODE_POOL_SIZE; step++) {
+    const seqResult = await db.execute(
+      sql`SELECT nextval('photobooth_order_code_seq')::int AS code`,
+    );
+    const seqRow = seqResult.rows[0] as { code: number } | undefined;
+    const candidate = Number(seqRow?.code ?? 1);
+    if (!used.has(candidate)) {
+      return candidate;
+    }
   }
 
   throw new Error("Antrean pembayaran sedang penuh. Coba lagi beberapa saat.");
@@ -136,13 +172,25 @@ export async function createOrUpdateOrder(
     return { ok: false, status: 400, errors };
   }
 
-  const db = getDb();
-  await expireStalePendingOrders();
+  const [quota] = await Promise.all([
+    getPhotoboothQuotaStatus(),
+    expireStalePendingOrders(),
+  ]);
 
+  if (quota.isFull) {
+    return {
+      ok: false,
+      status: 409,
+      message: `Mohon maaf, kuota ${quota.maxFixOrders} tiket photobooth telah penuh.`,
+    };
+  }
+
+  const db = getDb();
   const whatsapp = normalizeWhatsapp(input.whatsapp)!;
   const name = input.name.trim();
   const now = new Date();
   const expiresAt = new Date(now.getTime() + PENDING_ORDER_TTL_MS);
+  const basePrice = photoboothConfig.package.price;
 
   if (isValidUuid(existingOrderId)) {
     const updated = await db
@@ -152,6 +200,8 @@ export async function createOrUpdateOrder(
         whatsapp,
         groupSize: input.groupSize,
         socialConsent: Boolean(input.socialConsent),
+        basePrice,
+        total: sql`${basePrice} + ${photoboothOrders.uniqueCode}`,
         expiresAt,
         updatedAt: now,
       })
@@ -168,12 +218,8 @@ export async function createOrUpdateOrder(
     }
   }
 
-  const basePrice = photoboothConfig.package.price;
-
   for (let attempt = 0; attempt < 5; attempt++) {
-    const uniqueCode = await pickAvailableUniqueCode(
-      `${whatsapp}:${now.toISOString()}:${attempt}`,
-    );
+    const uniqueCode = await pickNextSequentialUniqueCode();
     const total = basePrice + uniqueCode;
 
     try {
@@ -210,23 +256,26 @@ export async function createOrUpdateOrder(
   };
 }
 
-/** Fetch an order and its issued ticket (if paid) by order UUID or ticket UUID. */
+/** Fetch an order, its issued ticket (if paid), and current fix-order quota by order/ticket UUID. */
 export async function getOrderWithTicket(
   id: string,
-): Promise<{ order: Order; ticket: Ticket | null } | null> {
+): Promise<{ order: Order; ticket: Ticket | null; quota: QuotaStatus } | null> {
   if (!isValidUuid(id)) return null;
   const db = getDb();
   const trimmedId = id.trim();
 
-  const rows = await db
-    .select({
-      order: photoboothOrders,
-      ticket: photoboothTickets,
-    })
-    .from(photoboothOrders)
-    .leftJoin(photoboothTickets, eq(photoboothTickets.orderId, photoboothOrders.id))
-    .where(or(eq(photoboothOrders.id, trimmedId), eq(photoboothTickets.id, trimmedId)))
-    .limit(1);
+  const [rows, quota] = await Promise.all([
+    db
+      .select({
+        order: photoboothOrders,
+        ticket: photoboothTickets,
+      })
+      .from(photoboothOrders)
+      .leftJoin(photoboothTickets, eq(photoboothTickets.orderId, photoboothOrders.id))
+      .where(or(eq(photoboothOrders.id, trimmedId), eq(photoboothTickets.id, trimmedId)))
+      .limit(1),
+    getPhotoboothQuotaStatus(),
+  ]);
 
   const row = rows[0];
   if (!row) return null;
@@ -243,13 +292,14 @@ export async function getOrderWithTicket(
 
   const order = serializeOrder(orderRow);
   const ticket = row.ticket ? serializeTicket(orderRow, row.ticket) : null;
-  return { order, ticket };
+  return { order, ticket, quota };
 }
 
-async function ensureTicketForOrder(orderId: string): Promise<PhotoboothTicketRow> {
-  const db = getDb();
-
-  const existing = await db
+async function ensureTicketForOrderTx(
+  tx: DbTransaction,
+  orderId: string,
+): Promise<PhotoboothTicketRow> {
+  const existing = await tx
     .select()
     .from(photoboothTickets)
     .where(eq(photoboothTickets.orderId, orderId))
@@ -257,13 +307,13 @@ async function ensureTicketForOrder(orderId: string): Promise<PhotoboothTicketRo
 
   if (existing[0]) return existing[0];
 
-  const seqResult = await db.execute(
+  const seqResult = await tx.execute(
     sql`SELECT nextval(pg_get_serial_sequence('photobooth_tickets', 'queue_sequence'))::int AS seq`,
   );
   const seqRow = seqResult.rows[0] as { seq: number } | undefined;
   const seq = Number(seqRow?.seq ?? 1);
 
-  const inserted = await db
+  const inserted = await tx
     .insert(photoboothTickets)
     .values({
       orderId,
@@ -276,7 +326,7 @@ async function ensureTicketForOrder(orderId: string): Promise<PhotoboothTicketRo
 
   if (inserted[0]) return inserted[0];
 
-  const fallback = await db
+  const fallback = await tx
     .select()
     .from(photoboothTickets)
     .where(eq(photoboothTickets.orderId, orderId))
@@ -288,62 +338,105 @@ async function ensureTicketForOrder(orderId: string): Promise<PhotoboothTicketRo
   return fallback[0];
 }
 
-/** Idempotently confirm payment for an order ID and issue its sequential queue ticket. */
+export type ConfirmOrderPaymentResult =
+  | { status: "ok"; order: Order; ticket: Ticket }
+  | { status: "not_found" }
+  | { status: "quota_full"; maxFixOrders: number };
+
+/**
+ * Idempotently confirm payment for an order ID and issue its sequential queue ticket,
+ * strictly enforcing photoboothConfig.quota.maxFixOrders (85) under an ACID transaction lock.
+ */
 export async function confirmOrderPayment(
   orderId: string,
   meta?: { provider?: string; externalId?: string; rawPayload?: unknown },
-): Promise<{ order: Order; ticket: Ticket } | null> {
-  if (!isValidUuid(orderId)) return null;
-  const db = getDb();
+): Promise<ConfirmOrderPaymentResult> {
+  if (!isValidUuid(orderId)) return { status: "not_found" };
+  const trimmedId = orderId.trim();
+  const maxFixOrders = photoboothConfig.quota.maxFixOrders;
 
-  const existingRows = await db
-    .select()
-    .from(photoboothOrders)
-    .where(eq(photoboothOrders.id, orderId.trim()))
-    .limit(1);
+  return withDbTransaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(${CONFIRM_ADVISORY_LOCK_KEY})`);
 
-  const existing = existingRows[0];
-  if (!existing) return null;
+    const existingRows = await tx
+      .select()
+      .from(photoboothOrders)
+      .where(eq(photoboothOrders.id, trimmedId))
+      .limit(1);
 
-  const now = new Date();
-  const paidRows = await db
-    .update(photoboothOrders)
-    .set({
-      status: "paid",
-      paidAt: existing.paidAt ?? now,
-      paymentRef: meta?.externalId ?? existing.paymentRef,
-      updatedAt: now,
-    })
-    .where(eq(photoboothOrders.id, existing.id))
-    .returning();
+    const existing = existingRows[0];
+    if (!existing) return { status: "not_found" };
 
-  const paidOrder = paidRows[0] ?? existing;
-  const ticketRow = await ensureTicketForOrder(paidOrder.id);
+    if (existing.status !== "paid") {
+      const [countRow] = await tx
+        .select({ count: sql<number>`count(*)::int` })
+        .from(photoboothOrders)
+        .where(eq(photoboothOrders.status, "paid"));
 
-  if (existing.status !== "paid" || meta?.rawPayload !== undefined) {
-    await db.insert(photoboothPaymentEvents).values({
-      provider: meta?.provider ?? "manual-confirm",
-      externalId: meta?.externalId ?? null,
-      amount: paidOrder.total,
-      matchedOrderId: paidOrder.id,
-      rawPayload: meta?.rawPayload ?? { confirmedOrderId: paidOrder.id },
-    });
-  }
+      const paidCount = Number(countRow?.count ?? 0);
+      if (paidCount >= maxFixOrders) {
+        await tx.insert(photoboothPaymentEvents).values({
+          provider: meta?.provider ?? "quota-overflow",
+          externalId: meta?.externalId ?? null,
+          amount: existing.total,
+          matchedOrderId: existing.id,
+          rawPayload: {
+            quotaFull: true,
+            maxFixOrders,
+            attemptedOrderId: existing.id,
+            payload: meta?.rawPayload ?? null,
+          },
+        });
+        return { status: "quota_full", maxFixOrders };
+      }
+    }
 
-  return {
-    order: serializeOrder(paidOrder),
-    ticket: serializeTicket(paidOrder, ticketRow),
-  };
+    const now = new Date();
+    const paidRows = await tx
+      .update(photoboothOrders)
+      .set({
+        status: "paid",
+        paidAt: existing.paidAt ?? now,
+        paymentRef: meta?.externalId ?? existing.paymentRef,
+        updatedAt: now,
+      })
+      .where(eq(photoboothOrders.id, existing.id))
+      .returning();
+
+    const paidOrder = paidRows[0] ?? existing;
+    const ticketRow = await ensureTicketForOrderTx(tx, paidOrder.id);
+
+    if (existing.status !== "paid" || meta?.rawPayload !== undefined) {
+      await tx.insert(photoboothPaymentEvents).values({
+        provider: meta?.provider ?? "manual-confirm",
+        externalId: meta?.externalId ?? null,
+        amount: paidOrder.total,
+        matchedOrderId: paidOrder.id,
+        rawPayload: meta?.rawPayload ?? { confirmedOrderId: paidOrder.id },
+      });
+    }
+
+    return {
+      status: "ok",
+      order: serializeOrder(paidOrder),
+      ticket: serializeTicket(paidOrder, ticketRow),
+    };
+  });
 }
 
 /**
  * Match an incoming QRIS transfer notification by exact unique nominal (Rp 25.xxx),
- * confirm the pending order, and issue its queue ticket.
+ * confirm the pending order, and issue its queue ticket (up to maxFixOrders = 85).
  */
 export async function confirmPaymentByAmount(
   amount: number,
   meta?: { provider?: string; externalId?: string; rawPayload?: unknown },
-): Promise<{ matched: boolean; order: Order | null; ticket: Ticket | null }> {
+): Promise<{
+  matched: boolean;
+  quotaFull?: boolean;
+  order: Order | null;
+  ticket: Ticket | null;
+}> {
   const db = getDb();
   await expireStalePendingOrders();
 
@@ -372,7 +465,11 @@ export async function confirmPaymentByAmount(
     rawPayload: meta?.rawPayload,
   });
 
-  if (!confirmed) {
+  if (confirmed.status === "quota_full") {
+    return { matched: false, quotaFull: true, order: null, ticket: null };
+  }
+
+  if (confirmed.status !== "ok") {
     return { matched: false, order: null, ticket: null };
   }
 

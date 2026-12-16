@@ -1,15 +1,43 @@
-import { type NextRequest } from "next/server";
+import { connection, type NextRequest } from "next/server";
 import type { OrderInput } from "@/lib/photobooth/order";
-import { createOrUpdateOrder } from "@/lib/photobooth/server";
+import {
+  createOrUpdateOrder,
+  getPhotoboothQuotaStatus,
+} from "@/lib/photobooth/server";
+
+export async function GET() {
+  await connection();
+  try {
+    const quota = await getPhotoboothQuotaStatus();
+    return Response.json(
+      { quota },
+      {
+        status: 200,
+        headers: { "Cache-Control": "no-store" },
+      },
+    );
+  } catch (err) {
+    console.error("[GET /api/photobooth/orders]", err);
+    return Response.json(
+      { error: "Gagal memuat kuota pemesanan photobooth." },
+      { status: 500 },
+    );
+  }
+}
 
 export async function POST(request: NextRequest) {
   try {
-    const body = (await request.json()) as Partial<OrderInput> & { orderId?: string };
+    const body = (await request.json()) as Partial<OrderInput> & {
+      orderId?: string;
+    };
 
     const input: OrderInput = {
       name: typeof body.name === "string" ? body.name : "",
       whatsapp: typeof body.whatsapp === "string" ? body.whatsapp : "",
-      groupSize: typeof body.groupSize === "number" ? body.groupSize : Number(body.groupSize),
+      groupSize:
+        typeof body.groupSize === "number"
+          ? body.groupSize
+          : Number(body.groupSize),
       socialConsent: Boolean(body.socialConsent),
       agreeTerms: Boolean(body.agreeTerms),
     };
@@ -17,7 +45,10 @@ export async function POST(request: NextRequest) {
     const result = await createOrUpdateOrder(input, body.orderId);
     if (!result.ok) {
       return Response.json(
-        { error: result.message ?? "Data pemesan belum valid.", errors: result.errors },
+        {
+          error: result.message ?? "Data pemesan belum valid.",
+          errors: result.errors,
+        },
         { status: result.status },
       );
     }

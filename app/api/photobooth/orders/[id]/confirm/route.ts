@@ -53,11 +53,23 @@ export async function POST(
       rawPayload: body,
     });
 
-    if (!confirmed) {
+    if (confirmed.status === "not_found") {
       return Response.json({ error: "Pesanan tidak ditemukan." }, { status: 404 });
     }
 
-    return Response.json(confirmed, { status: 200 });
+    if (confirmed.status === "quota_full") {
+      return Response.json(
+        {
+          error: `Kuota ${confirmed.maxFixOrders} fix order photobooth telah penuh.`,
+        },
+        { status: 409 },
+      );
+    }
+
+    return Response.json(
+      { order: confirmed.order, ticket: confirmed.ticket },
+      { status: 200 },
+    );
   } catch (err) {
     console.error("[POST /api/photobooth/orders/[id]/confirm]", err);
     return Response.json({ error: "Gagal mengkonfirmasi pembayaran." }, { status: 500 });

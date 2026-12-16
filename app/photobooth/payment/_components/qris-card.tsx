@@ -4,7 +4,12 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { photoboothConfig, formatIDR } from "@/config/photobooth";
+import {
+  photoboothConfig,
+  formatIDR,
+  formatUniqueCode,
+} from "@/config/photobooth";
+import { buildDynamicQrisPayload } from "@/lib/photobooth/qris";
 import {
   clearStoredOrder,
   createPreviewOrder,
@@ -97,6 +102,7 @@ export function QrisCard({ qrUrl }: QrisCardProps) {
   const [remoteState, setRemoteState] = useState<{
     fetchedId: string;
     order: Order | null;
+    quotaFull?: boolean;
   } | null>(null);
 
   const matchingStoredOrder =
@@ -156,7 +162,11 @@ export function QrisCard({ qrUrl }: QrisCardProps) {
           return;
         }
 
-        const data = (await res.json()) as { order: Order; ticket: Ticket | null };
+        const data = (await res.json()) as {
+          order: Order;
+          ticket: Ticket | null;
+          quota?: { isFull?: boolean };
+        };
         if (cancelled) return;
 
         if (data.order.status === "paid" && data.ticket) {
@@ -176,7 +186,11 @@ export function QrisCard({ qrUrl }: QrisCardProps) {
         }
 
         writeStoredOrder(data.order);
-        setRemoteState({ fetchedId: orderId, order: data.order });
+        setRemoteState({
+          fetchedId: orderId,
+          order: data.order,
+          quotaFull: Boolean(data.quota?.isFull),
+        });
       } catch {
         setRemoteState((prev) =>
           prev?.fetchedId === orderId ? prev : { fetchedId: orderId, order: matchingStoredOrder },
@@ -239,9 +253,16 @@ export function QrisCard({ qrUrl }: QrisCardProps) {
     };
   }, []);
 
-  const { package: pkg, payment } = photoboothConfig;
+  const { package: pkg, payment, quota: quotaConfig } = photoboothConfig;
   const total = order?.total ?? pkg.price;
   const activeQrUrl = qrUrl ?? payment.qrImage;
+  const isQuotaFull = Boolean(
+    remoteState?.quotaFull && order?.status !== "paid",
+  );
+  const dynamicQrisPayload = useMemo(
+    () => buildDynamicQrisPayload(payment.qrisStaticPayload, total),
+    [payment.qrisStaticPayload, total],
+  );
 
   if (!hydrated || isFetchingInitialOrder || !order) {
     return (
@@ -279,7 +300,7 @@ export function QrisCard({ qrUrl }: QrisCardProps) {
   const handleDownloadQr = async () => {
     setDownloading(true);
     setDownloadNote(null);
-    const filename = "qris-arthavera-2k26.png";
+    const filename = `qris-arthavera-${total}.png`;
     try {
       if (activeQrUrl) {
         const res = await fetch(activeQrUrl);
@@ -289,7 +310,7 @@ export function QrisCard({ qrUrl }: QrisCardProps) {
         triggerDownload(objectUrl, filename);
         window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
       } else {
-        const blob = await renderQrPng(payment.nmid);
+        const blob = await renderQrPng(dynamicQrisPayload);
         if (!blob) throw new Error("canvas-failed");
         const objectUrl = URL.createObjectURL(blob);
         triggerDownload(objectUrl, filename);
@@ -319,69 +340,114 @@ export function QrisCard({ qrUrl }: QrisCardProps) {
           </div>
 
           {/* Clean QR + Nominal + Short Steps */}
-          <div className="flex flex-col items-center px-6 py-6 text-center">
-            <div className="rounded-md border border-parchment-400 bg-parchment-50 p-3.5 shadow-xs">
-              {activeQrUrl ? (
-                <Image
-                  src={activeQrUrl}
-                  width={224}
-                  height={224}
-                  alt="Kode QRIS Pembayaran"
-                  className="size-52 object-contain sm:size-56"
-                  unoptimized
-                />
-              ) : (
-                <QrMatrixSvg seed={payment.nmid} ariaLabel="Kode QRIS Pembayaran" />
-              )}
+          {isQuotaFull ? (
+            <div className="space-y-3 px-6 py-7 text-center">
+              <p className="font-heading text-xl text-crimson-700">
+                Kuota {quotaConfig.maxFixOrders} Tiket Telah Penuh
+              </p>
+              <p className="text-sm text-parchment-800">
+                Seluruh kuota fix order photobooth telah terpenuhi sebelum pembayaran ini
+                terkonfirmasi. Mohon jangan melakukan transfer baru. Jika kamu sudah
+                mentransfer sebelumnya, segera hubungi CP panitia di bawah.
+              </p>
             </div>
-
-            <div className="mt-4 flex flex-col items-center gap-1.5">
-              <p className="font-label text-xs tracking-wider text-parchment-700">Nominal Pembayaran</p>
-              <div className="flex flex-wrap items-center justify-center gap-2.5">
-                <p className="font-label text-2xl font-bold text-crimson-700 sm:text-3xl">{formatIDR(total)}</p>
-                <button
-                  type="button"
-                  onClick={handleCopyNominal}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xs border border-parchment-500 bg-parchment-50 px-2.5 py-1 font-label text-xs font-bold text-parchment-900 transition-colors hover:border-crimson-700 hover:text-crimson-700"
-                >
-                  <Icon name={copied ? "check" : "copy"} size={13} className={copied ? "text-forest-700" : undefined} />
-                  {copied ? "Disalin!" : "Salin Nominal"}
-                </button>
+          ) : (
+            <div className="flex flex-col items-center px-6 py-6 text-center">
+              <div className="rounded-md border border-parchment-400 bg-parchment-50 p-3.5 shadow-xs">
+                {activeQrUrl ? (
+                  <Image
+                    src={activeQrUrl}
+                    width={224}
+                    height={224}
+                    alt="Kode QRIS Pembayaran"
+                    className="size-52 object-contain sm:size-56"
+                    unoptimized
+                  />
+                ) : (
+                  <QrMatrixSvg
+                    seed={dynamicQrisPayload}
+                    ariaLabel={`Kode QRIS Pembayaran ${formatIDR(total)}`}
+                  />
+                )}
               </div>
+
+              <p className="mt-2 font-label text-xs tracking-wide text-parchment-700">
+                {payment.merchantName} · NMID {payment.nmid}
+              </p>
+
+              <div className="mt-3.5 flex flex-col items-center gap-1.5">
+                <p className="font-label text-xs tracking-wider text-parchment-700">
+                  Nominal Pembayaran (ID #{formatUniqueCode(order.uniqueCode)})
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-2.5">
+                  <p className="font-label text-2xl font-bold text-crimson-700 sm:text-3xl">
+                    {formatIDR(total)}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleCopyNominal}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xs border border-parchment-500 bg-parchment-50 px-2.5 py-1 font-label text-xs font-bold text-parchment-900 transition-colors hover:border-crimson-700 hover:text-crimson-700"
+                  >
+                    <Icon
+                      name={copied ? "check" : "copy"}
+                      size={13}
+                      className={copied ? "text-forest-700" : undefined}
+                    />
+                    {copied ? "Disalin!" : "Salin Nominal"}
+                  </button>
+                </div>
+              </div>
+
+              <ol className="mt-5 w-full space-y-1.5 border-t border-parchment-300 pt-4 text-left text-sm text-parchment-800">
+                <li>1. Scan atau unduh QRIS ini, lalu bayar lewat e-wallet atau m-banking.</li>
+                <li>
+                  2. Nominal {formatIDR(total)} otomatis terisi saat QRIS di-scan (pastikan
+                  jumlahnya persis {formatIDR(total)} tanpa pembulatan).
+                </li>
+                <li>
+                  3. Halaman berpindah otomatis setelah pembayaran masuk. Jika belum berpindah,
+                  klik Konfirmasi Pembayaran untuk menghubungi CP.
+                </li>
+              </ol>
+
+              <p className="mt-3.5 w-full rounded-xs border border-crimson-700/35 bg-crimson-100/55 px-3 py-2 text-center font-label text-xs font-bold tracking-wide text-crimson-800">
+                Jangan lupa screenshot bukti pembayaran.
+              </p>
             </div>
-
-            <ol className="mt-5 w-full space-y-1.5 border-t border-parchment-300 pt-4 text-left text-sm text-parchment-800">
-              <li>1. Scan atau unduh QRIS ini, lalu bayar lewat e-wallet atau m-banking.</li>
-              <li>2. Masukkan nominal persis {formatIDR(total)} tanpa pembulatan.</li>
-              <li>
-                3. Halaman berpindah otomatis setelah pembayaran masuk. Jika belum berpindah, klik Konfirmasi
-                Pembayaran untuk menghubungi CP.
-              </li>
-            </ol>
-
-            <p className="mt-3.5 w-full rounded-xs border border-crimson-700/35 bg-crimson-100/55 px-3 py-2 text-center font-label text-xs font-bold tracking-wide text-crimson-800">
-              Jangan lupa screenshot bukti pembayaran.
-            </p>
-          </div>
+          )}
 
           {/* Waiting status + Bottom actions */}
           <div className="space-y-2.5 border-t-2 border-dashed border-parchment-500 bg-parchment-100/80 px-6 py-4">
-            <p
-              role="status"
-              className="flex items-center justify-center gap-2 pb-0.5 font-label text-xs tracking-wide text-parchment-700"
-            >
-              <Icon name="spinner" size={14} className="motion-safe:animate-spin text-crimson-700" />
-              Waiting for payment
-            </p>
+            {!isQuotaFull && (
+              <>
+                <p
+                  role="status"
+                  className="flex items-center justify-center gap-2 pb-0.5 font-label text-xs tracking-wide text-parchment-700"
+                >
+                  <Icon
+                    name="spinner"
+                    size={14}
+                    className="motion-safe:animate-spin text-crimson-700"
+                  />
+                  Waiting for payment
+                </p>
 
-            <Button type="button" variant="royal" fullWidth loading={downloading} onClick={handleDownloadQr}>
-              <Icon name="download" size={18} /> Unduh QRIS
-            </Button>
+                <Button
+                  type="button"
+                  variant="royal"
+                  fullWidth
+                  loading={downloading}
+                  onClick={handleDownloadQr}
+                >
+                  <Icon name="download" size={18} /> Unduh QRIS
+                </Button>
 
-            {downloadNote && (
-              <p role="status" className="text-center text-xs font-medium text-forest-700">
-                {downloadNote}
-              </p>
+                {downloadNote && (
+                  <p role="status" className="text-center text-xs font-medium text-forest-700">
+                    {downloadNote}
+                  </p>
+                )}
+              </>
             )}
 
             <a

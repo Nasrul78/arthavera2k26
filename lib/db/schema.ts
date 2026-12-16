@@ -5,6 +5,7 @@ import {
   integer,
   jsonb,
   pgEnum,
+  pgSequence,
   pgTable,
   serial,
   timestamp,
@@ -26,6 +27,15 @@ export const photoboothQueueStatusEnum = pgEnum("photobooth_queue_status", [
   "completed",
   "no_show",
 ]);
+
+/** Sequential 001..999 identification code sequence for 25.xxx unique payment totals. */
+export const photoboothOrderCodeSeq = pgSequence("photobooth_order_code_seq", {
+  startWith: 1,
+  increment: 1,
+  minValue: 1,
+  maxValue: 999,
+  cycle: true,
+});
 
 export const photoboothOrders = pgTable(
   "photobooth_orders",

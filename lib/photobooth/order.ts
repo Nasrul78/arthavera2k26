@@ -14,7 +14,7 @@ export type Order = Omit<OrderInput, "agreeTerms"> & {
   id?: string;
   packageId: string;
   basePrice: number;
-  /** 3-digit unique payment suffix (101-999) so QRIS transfers match 25.xxx automatically. */
+  /** 3-digit unique payment identification suffix (001-999) so QRIS transfers match 25.xxx automatically. */
   uniqueCode: number;
   total: number;
   status?: OrderStatus;
@@ -142,7 +142,7 @@ export function computeUniqueCode(seedInput: string): number {
       17,
     ),
   );
-  return 101 + (hash % 899);
+  return 1 + (hash % 999);
 }
 
 export function toOrder(input: OrderInput): Order {
@@ -282,7 +282,7 @@ const PREVIEW_CREATED_AT = "2026-12-22T08:00:00.000Z";
 /** Fallback order used when admin/dev opens /photobooth/payment or /photobooth/ticket directly. */
 export function createPreviewOrder(): Order {
   const basePrice = photoboothConfig.package.price;
-  const uniqueCode = 126;
+  const uniqueCode = 1;
   return {
     name: "Admin Preview",
     whatsapp: photoboothConfig.payment.supportWhatsapp,
