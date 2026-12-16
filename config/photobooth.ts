@@ -43,12 +43,10 @@ export const photoboothConfig = {
   payment: {
     method: "QRIS",
     provider: "GoPay Merchant",
-    merchantName: "ARTASYA SYAMUL FITRI",
-    nmid: "ID1026662218365",
-    /** Nomor WhatsApp CP panitia untuk konfirmasi manual pembayaran photobooth. */
-    supportWhatsapp: "6285711151209",
-    confirmWhatsappUrl:
-      "https://wa.me/6285711151209?text=Halo%20Kak%2C%20mau%20mengkonfirmasi%20pembayaran%20photobooth%20Pensi",
+    merchantName: "ARTHAVERA 2K26 PHOTOBOOTH",
+    nmid: "",
+    confirmWhatsappMessage:
+      "Halo Kak, mau mengkonfirmasi pembayaran photobooth Pensi",
     /** Optional static image override (null = render dynamic QRIS from QRIS_STATIC_PAYLOAD env). */
     qrImage: null as string | null,
   },

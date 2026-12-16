@@ -32,7 +32,8 @@ export type Ticket = Order & {
 
 export type OrderErrors = Partial<Record<keyof OrderInput, string>>;
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const PHOTOBOOTH_STORAGE_EVENT = "arthavera:photobooth-storage";
 
@@ -47,7 +48,9 @@ export function notifyPhotoboothStorage(): void {
 }
 
 /** Subscribe to both same-tab and cross-tab photobooth storage updates. */
-export function subscribePhotoboothStorage(onStoreChange: () => void): () => void {
+export function subscribePhotoboothStorage(
+  onStoreChange: () => void,
+): () => void {
   if (typeof window === "undefined") return () => {};
   window.addEventListener(PHOTOBOOTH_STORAGE_EVENT, onStoreChange);
   window.addEventListener("storage", onStoreChange);
@@ -84,7 +87,10 @@ export function clearStoredOrder(): void {
 export function writeStoredTicket(ticket: Ticket): void {
   if (typeof window === "undefined") return;
   try {
-    sessionStorage.setItem(photoboothConfig.ticketStorageKey, JSON.stringify(ticket));
+    sessionStorage.setItem(
+      photoboothConfig.ticketStorageKey,
+      JSON.stringify(ticket),
+    );
   } catch {
     // Ignore storage errors
   }
@@ -117,7 +123,8 @@ export function validateOrder(input: OrderInput): OrderErrors {
   if (name.length < 3) errors.name = "Nama minimal 3 karakter.";
   else if (name.length > 60) errors.name = "Nama maksimal 60 karakter.";
 
-  if (!input.whatsapp.trim()) errors.whatsapp = "Masukkan nomor WhatsApp aktif.";
+  if (!input.whatsapp.trim())
+    errors.whatsapp = "Masukkan nomor WhatsApp aktif.";
   else if (!normalizeWhatsapp(input.whatsapp))
     errors.whatsapp = "Format nomor tidak valid. Contoh: 0812 3456 7890.";
 
@@ -129,7 +136,8 @@ export function validateOrder(input: OrderInput): OrderErrors {
     errors.groupSize = `Jumlah peserta harus ${min} sampai ${max} orang.`;
 
   if (!input.agreeTerms)
-    errors.agreeTerms = "Centang persetujuan ketentuan photobooth terlebih dahulu.";
+    errors.agreeTerms =
+      "Centang persetujuan ketentuan photobooth terlebih dahulu.";
 
   return errors;
 }
@@ -216,9 +224,15 @@ export function parseStoredOrder(raw: string | null): Order | null {
         ? obj.uniqueCode
         : computeUniqueCode(`${normalizedWa}:${createdAt}`);
 
-    const validStatuses: OrderStatus[] = ["pending", "paid", "cancelled", "expired"];
+    const validStatuses: OrderStatus[] = [
+      "pending",
+      "paid",
+      "cancelled",
+      "expired",
+    ];
     const status =
-      typeof obj.status === "string" && validStatuses.includes(obj.status as OrderStatus)
+      typeof obj.status === "string" &&
+      validStatuses.includes(obj.status as OrderStatus)
         ? (obj.status as OrderStatus)
         : undefined;
 
@@ -285,7 +299,7 @@ export function createPreviewOrder(): Order {
   const uniqueCode = 1;
   return {
     name: "Admin Preview",
-    whatsapp: photoboothConfig.payment.supportWhatsapp,
+    whatsapp: "6281234567890",
     groupSize: 2,
     socialConsent: false,
     packageId: photoboothConfig.package.id,

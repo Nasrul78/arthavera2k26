@@ -61,9 +61,21 @@ export type QrisCardProps = {
   qrUrl?: string | null;
   /** Static EMVCo QRIS payload from QRIS_STATIC_PAYLOAD env var. */
   qrisStaticPayload?: string | null;
+  /** Merchant display name from QRIS_MERCHANT_NAME env var. */
+  merchantName?: string | null;
+  /** Merchant NMID from QRIS_NMID env var. */
+  nmid?: string | null;
+  /** Panitia WhatsApp number (628...) from SUPPORT_WHATSAPP env var. */
+  supportWhatsapp?: string | null;
 };
 
-export function QrisCard({ qrUrl, qrisStaticPayload }: QrisCardProps) {
+export function QrisCard({
+  qrUrl,
+  qrisStaticPayload,
+  merchantName,
+  nmid,
+  supportWhatsapp,
+}: QrisCardProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const rawStorage = useSyncExternalStore(
@@ -258,6 +270,11 @@ export function QrisCard({ qrUrl, qrisStaticPayload }: QrisCardProps) {
   const { package: pkg, payment, quota: quotaConfig } = photoboothConfig;
   const total = order?.total ?? pkg.price;
   const activeQrUrl = qrUrl ?? payment.qrImage;
+  const activeMerchantName = merchantName || payment.merchantName;
+  const activeNmid = nmid || payment.nmid;
+  const confirmWhatsappUrl = supportWhatsapp
+    ? `https://wa.me/${supportWhatsapp}?text=${encodeURIComponent(payment.confirmWhatsappMessage)}`
+    : null;
   const isQuotaFull = Boolean(
     remoteState?.quotaFull && order?.status !== "paid",
   );
@@ -383,7 +400,8 @@ export function QrisCard({ qrUrl, qrisStaticPayload }: QrisCardProps) {
               </div>
 
               <p className="mt-2 font-label text-xs tracking-wide text-parchment-700">
-                {payment.merchantName} · NMID {payment.nmid}
+                {activeMerchantName}
+                {activeNmid ? ` · NMID ${activeNmid}` : ""}
               </p>
 
               <div className="mt-3.5 flex flex-col items-center gap-1.5">
@@ -461,14 +479,16 @@ export function QrisCard({ qrUrl, qrisStaticPayload }: QrisCardProps) {
               </>
             )}
 
-            <a
-              href={payment.confirmWhatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-gold w-full"
-            >
-              <Icon name="whatsapp" size={18} /> Konfirmasi Pembayaran
-            </a>
+            {confirmWhatsappUrl && (
+              <a
+                href={confirmWhatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-gold w-full"
+              >
+                <Icon name="whatsapp" size={18} /> Konfirmasi Pembayaran
+              </a>
+            )}
           </div>
         </div>
 
