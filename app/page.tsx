@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
 import { art, site } from "@/config/site";
 import { Icon } from "@/components/ui/icon";
+import { HomePhotoboothCountdownBanner } from "@/components/photobooth/home-countdown-banner";
+import { HomePhotoboothOrderCta } from "@/components/photobooth/home-order-cta";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
@@ -11,6 +12,9 @@ export const metadata: Metadata = {
 export default function Home() {
   return (
     <main className="flex-1">
+      {/* Photobooth ticket opening countdown */}
+      <HomePhotoboothCountdownBanner />
+
       {/* Hero */}
       <section className="relative overflow-hidden border-b border-gold-700/40">
         <Image
@@ -57,9 +61,9 @@ export default function Home() {
             {site.dateLabel} · {site.location}
           </p>
           <div className="mt-7 flex flex-wrap justify-center gap-3">
-            <Link href="/photobooth/order" className="btn-gold">
+            <HomePhotoboothOrderCta variant="gold" surface="crimson">
               Pesan Photobooth
-            </Link>
+            </HomePhotoboothOrderCta>
             <a
               href={site.juknisUrl}
               target="_blank"
@@ -123,9 +127,13 @@ export default function Home() {
                 />
               </span>
             </div>
-            <Link href="/photobooth/order" className="btn-royal mt-6">
+            <HomePhotoboothOrderCta
+              variant="royal"
+              surface="parchment"
+              className="mt-6"
+            >
               Pesan Sekarang
-            </Link>
+            </HomePhotoboothOrderCta>
           </div>
           <Image
             src={art.mascot.src}
