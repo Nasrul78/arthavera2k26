@@ -1,8 +1,9 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import { photoboothConfig, formatIDR } from "@/config/photobooth";
 import { art, site } from "@/config/site";
-import { Icon } from "@/components/ui";
+import { Icon, LoadingScreen } from "@/components/ui";
 import { PhotoboothSteps } from "../_components/photobooth-steps";
 import { OrderAccessGuard } from "./_components/order-access-guard";
 import { OrderForm } from "./_components/order-form";
@@ -32,7 +33,17 @@ export default function PhotoboothOrderPage() {
   const { event, package: pkg } = photoboothConfig;
 
   return (
-    <OrderAccessGuard>
+    <Suspense
+      fallback={
+        <main className="flex flex-1 items-center justify-center px-4 py-12">
+          <LoadingScreen
+            fullScreen={false}
+            label="Memeriksa jadwal pemesanan..."
+          />
+        </main>
+      }
+    >
+      <OrderAccessGuard>
       <main className="flex-1">
         {/* Hero */}
         <section className="relative overflow-hidden border-b border-gold-700/40">
@@ -157,5 +168,6 @@ export default function PhotoboothOrderPage() {
         </div>
       </main>
     </OrderAccessGuard>
+    </Suspense>
   );
 }

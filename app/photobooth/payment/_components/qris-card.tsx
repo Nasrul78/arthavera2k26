@@ -57,11 +57,13 @@ function triggerDownload(url: string, filename: string) {
 }
 
 export type QrisCardProps = {
-  /** Optional QRIS image URL override (falls back to config or placeholder). */
+  /** Optional QRIS image URL override (falls back to config or dynamic QRIS). */
   qrUrl?: string | null;
+  /** Static EMVCo QRIS payload from QRIS_STATIC_PAYLOAD env var. */
+  qrisStaticPayload?: string | null;
 };
 
-export function QrisCard({ qrUrl }: QrisCardProps) {
+export function QrisCard({ qrUrl, qrisStaticPayload }: QrisCardProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const rawStorage = useSyncExternalStore(
@@ -260,8 +262,11 @@ export function QrisCard({ qrUrl }: QrisCardProps) {
     remoteState?.quotaFull && order?.status !== "paid",
   );
   const dynamicQrisPayload = useMemo(
-    () => buildDynamicQrisPayload(payment.qrisStaticPayload, total),
-    [payment.qrisStaticPayload, total],
+    () =>
+      qrisStaticPayload
+        ? buildDynamicQrisPayload(qrisStaticPayload, total)
+        : null,
+    [qrisStaticPayload, total],
   );
 
   if (!hydrated || isFetchingInitialOrder || !order) {
@@ -309,12 +314,14 @@ export function QrisCard({ qrUrl }: QrisCardProps) {
         const objectUrl = URL.createObjectURL(blob);
         triggerDownload(objectUrl, filename);
         window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
-      } else {
+      } else if (dynamicQrisPayload) {
         const blob = await renderQrPng(dynamicQrisPayload);
         if (!blob) throw new Error("canvas-failed");
         const objectUrl = URL.createObjectURL(blob);
         triggerDownload(objectUrl, filename);
         window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      } else {
+        throw new Error("qris-missing");
       }
       setDownloadNote("Berhasil mengunduh gambar QRIS.");
     } catch {
@@ -363,11 +370,15 @@ export function QrisCard({ qrUrl }: QrisCardProps) {
                     className="size-52 object-contain sm:size-56"
                     unoptimized
                   />
-                ) : (
+                ) : dynamicQrisPayload ? (
                   <QrMatrixSvg
                     seed={dynamicQrisPayload}
                     ariaLabel={`Kode QRIS Pembayaran ${formatIDR(total)}`}
                   />
+                ) : (
+                  <div className="grid size-52 place-items-center p-4 text-xs text-crimson-700 sm:size-56">
+                    QRIS_STATIC_PAYLOAD belum dikonfigurasi pada server.
+                  </div>
                 )}
               </div>
 

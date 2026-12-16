@@ -45,14 +45,11 @@ export const photoboothConfig = {
     provider: "GoPay Merchant",
     merchantName: "ARTASYA SYAMUL FITRI",
     nmid: "ID1026662218365",
-    /** Static EMVCo QRIS payload from GoPay Merchant; Tag 54 (price) & Tag 63 (CRC) are generated dynamically per order. */
-    qrisStaticPayload:
-      "00020101021126610014COM.GO-JEK.WWW01189360091430554996440210G0554996440303UMI51440014ID.CO.QRIS.WWW0215ID10266622183650303UMI5204792953033605802ID5920ARTASYA SYAMUL FITRI6008SIDOARJO61056125262070703A016304A0B9",
     /** Nomor WhatsApp CP panitia untuk konfirmasi manual pembayaran photobooth. */
     supportWhatsapp: "6285711151209",
     confirmWhatsappUrl:
       "https://wa.me/6285711151209?text=Halo%20Kak%2C%20mau%20mengkonfirmasi%20pembayaran%20photobooth%20Pensi",
-    /** Optional static image override (null = render dynamic QRIS from qrisStaticPayload). */
+    /** Optional static image override (null = render dynamic QRIS from QRIS_STATIC_PAYLOAD env). */
     qrImage: null as string | null,
   },
   steps: ["Isi data diri", "Bayar via QRIS", "Ambil antrean"],

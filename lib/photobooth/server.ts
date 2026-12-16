@@ -158,8 +158,9 @@ export type CreateOrderResult =
 export async function createOrUpdateOrder(
   input: OrderInput,
   existingOrderId?: string | null,
+  options?: { bypassSchedule?: boolean },
 ): Promise<CreateOrderResult> {
-  if (!isPhotoboothOrderOpen(Date.now())) {
+  if (!options?.bypassSchedule && !isPhotoboothOrderOpen(Date.now())) {
     return {
       ok: false,
       status: 403,

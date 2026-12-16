@@ -1,5 +1,6 @@
 import { connection, type NextRequest } from "next/server";
 import type { OrderInput } from "@/lib/photobooth/order";
+import { isAdminRequestAuthorized } from "@/lib/photobooth/admin";
 import {
   createOrUpdateOrder,
   getPhotoboothQuotaStatus,
@@ -42,7 +43,10 @@ export async function POST(request: NextRequest) {
       agreeTerms: Boolean(body.agreeTerms),
     };
 
-    const result = await createOrUpdateOrder(input, body.orderId);
+    const isAdmin = await isAdminRequestAuthorized(request);
+    const result = await createOrUpdateOrder(input, body.orderId, {
+      bypassSchedule: isAdmin,
+    });
     if (!result.ok) {
       return Response.json(
         {

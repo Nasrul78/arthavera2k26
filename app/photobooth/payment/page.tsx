@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { site } from "@/config/site";
 import { LoadingScreen } from "@/components/ui/loading-screen";
 import { QrisCard } from "./_components/qris-card";
@@ -10,6 +11,12 @@ export const metadata: Metadata = {
   alternates: { canonical: "/photobooth/payment" },
   robots: { index: false, follow: false },
 };
+
+async function QrisCardWithEnv() {
+  await connection();
+  const qrisStaticPayload = process.env.QRIS_STATIC_PAYLOAD?.trim() || null;
+  return <QrisCard qrisStaticPayload={qrisStaticPayload} />;
+}
 
 export default function PhotoboothPaymentPage() {
   return (
@@ -23,7 +30,7 @@ export default function PhotoboothPaymentPage() {
           />
         }
       >
-        <QrisCard />
+        <QrisCardWithEnv />
       </Suspense>
     </main>
   );
