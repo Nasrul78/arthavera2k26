@@ -60,10 +60,6 @@ export type QrisCardProps = {
   qrUrl?: string | null;
   /** Static EMVCo QRIS payload from QRIS_STATIC_PAYLOAD env var. */
   qrisStaticPayload?: string | null;
-  /** Merchant display name from QRIS_MERCHANT_NAME env var. */
-  merchantName?: string | null;
-  /** Merchant NMID from QRIS_NMID env var. */
-  nmid?: string | null;
   /** Panitia WhatsApp number (628...) from SUPPORT_WHATSAPP env var. */
   supportWhatsapp?: string | null;
 };
@@ -71,8 +67,6 @@ export type QrisCardProps = {
 export function QrisCard({
   qrUrl,
   qrisStaticPayload,
-  merchantName,
-  nmid,
   supportWhatsapp,
 }: QrisCardProps) {
   const router = useRouter();

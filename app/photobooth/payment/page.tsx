@@ -15,14 +15,10 @@ export const metadata: Metadata = {
 async function QrisCardWithEnv() {
   await connection();
   const qrisStaticPayload = process.env.QRIS_STATIC_PAYLOAD?.trim() || null;
-  const merchantName = process.env.QRIS_MERCHANT_NAME?.trim() || null;
-  const nmid = process.env.QRIS_NMID?.trim() || null;
   const supportWhatsapp = process.env.SUPPORT_WHATSAPP?.trim() || null;
   return (
     <QrisCard
       qrisStaticPayload={qrisStaticPayload}
-      merchantName={merchantName}
-      nmid={nmid}
       supportWhatsapp={supportWhatsapp}
     />
   );
