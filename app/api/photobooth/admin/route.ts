@@ -36,11 +36,14 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const token = matchedProvided ? getSignedAdminToken() : undefined;
-  const expiresAt = matchedProvided ? Date.now() + ADMIN_TOKEN_TTL_MS : undefined;
+  const token = getSignedAdminToken();
+  const expiresAt = Date.now() + ADMIN_TOKEN_TTL_MS;
 
   return NextResponse.json(
-    { authorized: true, ...(token ? { token, expiresAt } : {}) },
+    {
+      authorized: true,
+      ...(token ? { token, expiresAt, refreshed: matchedProvided } : {}),
+    },
     { status: 200, headers: { "Cache-Control": "no-store" } },
   );
 }

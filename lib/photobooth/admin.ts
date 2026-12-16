@@ -25,7 +25,7 @@ export function verifyAdminToken(
   return timingSafeEqual(a, b);
 }
 
-/** Extract an admin secret from headers (`x-admin-secret`, `Authorization: Bearer ...`) or URL query (`?admin=`, `?secret=`, `?admin_secret=`). */
+/** Extract a raw admin secret from headers (`x-admin-secret`, `Authorization: Bearer ...`) or URL query (`?admin=`, `?secret=`, `?admin_secret=`). */
 export function extractAdminSecretFromRequest(request: NextRequest): string | null {
   const headerToken = request.headers.get("x-admin-secret");
   if (headerToken) return headerToken;
@@ -44,6 +44,38 @@ export function extractAdminSecretFromRequest(request: NextRequest): string | nu
   );
 }
 
+/** Extract a signed client admin token from `x-admin-token` header, `?admin_token=` query, or `arthavera_admin_token` cookie. */
+export function extractSignedAdminTokenFromRequest(
+  request: NextRequest,
+): string | null {
+  const fromHeader = request.headers.get("x-admin-token");
+  if (fromHeader) return fromHeader;
+
+  const fromQuery = request.nextUrl.searchParams.get("admin_token");
+  if (fromQuery) return fromQuery;
+
+  const rawCookie = request.cookies.get("arthavera_admin_token")?.value;
+  if (rawCookie) {
+    try {
+      const parsed = JSON.parse(decodeURIComponent(rawCookie)) as {
+        token?: unknown;
+        expiresAt?: unknown;
+      };
+      if (
+        typeof parsed.token === "string" &&
+        typeof parsed.expiresAt === "number" &&
+        Date.now() < parsed.expiresAt
+      ) {
+        return parsed.token;
+      }
+    } catch {
+      // Ignore malformed cookie
+    }
+  }
+
+  return null;
+}
+
 /** Verify whether an incoming request has valid admin authorization (header, URL query, or signed localStorage token). */
 export async function isAdminRequestAuthorized(
   request: NextRequest,
@@ -60,8 +92,8 @@ export async function isAdminRequestAuthorized(
     return true;
   }
 
-  const headerToken = request.headers.get("x-admin-token");
-  if (verifyAdminToken(headerToken, expected)) {
+  const signedToken = extractSignedAdminTokenFromRequest(request);
+  if (verifyAdminToken(signedToken, expected)) {
     return true;
   }
 

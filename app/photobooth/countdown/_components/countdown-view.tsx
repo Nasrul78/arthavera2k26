@@ -6,20 +6,24 @@ import { useRouter } from "next/navigation";
 import { photoboothConfig } from "@/config/photobooth";
 import { OrderCountdownTiles } from "@/components/photobooth/order-countdown";
 import { Icon, LoadingScreen } from "@/components/ui";
+import { usePhotoboothAdminAccess } from "@/lib/photobooth/use-admin-access";
 import { usePhotoboothOrderSchedule } from "@/lib/photobooth/use-order-schedule";
 
 export function CountdownView() {
   const router = useRouter();
   const { hydrated, isOpen, countdown } = usePhotoboothOrderSchedule();
+  const { authorized: isAdminAuthorized } = usePhotoboothAdminAccess(
+    hydrated && !isOpen,
+  );
   const { orderSchedule } = photoboothConfig;
 
   useEffect(() => {
-    if (hydrated && isOpen) {
+    if (hydrated && (isOpen || isAdminAuthorized)) {
       router.replace("/photobooth/order");
     }
-  }, [hydrated, isOpen, router]);
+  }, [hydrated, isOpen, isAdminAuthorized, router]);
 
-  if (hydrated && isOpen) {
+  if (hydrated && (isOpen || isAdminAuthorized)) {
     return (
       <LoadingScreen
         fullScreen={false}

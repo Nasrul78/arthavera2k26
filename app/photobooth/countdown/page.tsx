@@ -1,6 +1,8 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { photoboothConfig } from "@/config/photobooth";
 import { site } from "@/config/site";
+import { LoadingScreen } from "@/components/ui";
 import { CountdownView } from "./_components/countdown-view";
 
 export const metadata: Metadata = {
@@ -12,7 +14,16 @@ export const metadata: Metadata = {
 export default function PhotoboothCountdownPage() {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center px-4 py-8 sm:px-6">
-      <CountdownView />
+      <Suspense
+        fallback={
+          <LoadingScreen
+            fullScreen={false}
+            label="Memuat hitung mundur..."
+          />
+        }
+      >
+        <CountdownView />
+      </Suspense>
     </main>
   );
 }
