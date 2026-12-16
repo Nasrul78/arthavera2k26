@@ -3,8 +3,7 @@ import Image from "next/image";
 import { photoboothConfig, formatIDR } from "@/config/photobooth";
 import { art, site } from "@/config/site";
 import { Icon } from "@/components/ui";
-import { PhotoboothSteps } from "../_components/photobooth-steps";
-import { OrderForm } from "./_components/order-form";
+import { OrderScheduleGate } from "./_components/order-schedule-gate";
 
 const pageTitle = "Official Photobooth";
 const pageDescription = `Pesan sesi Official Photobooth ${site.name} ${site.edition} bersama ${site.sponsor.name}. ${photoboothConfig.event.dateLabel}, pukul ${photoboothConfig.event.hours} di ${photoboothConfig.event.location}.`;
@@ -88,71 +87,66 @@ export default function PhotoboothOrderPage() {
         </div>
       </section>
 
-      {/* Steps */}
-      <PhotoboothSteps
-        activeStep={0}
-        className="mx-auto max-w-6xl px-4 py-6 sm:px-6"
-      />
-
-      <div className="mx-auto grid max-w-6xl gap-6 px-4 pb-16 sm:px-6 lg:grid-cols-[1fr_22rem]">
-        <OrderForm />
-
-        <aside className="flex flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
-          {/* Ticket-style package summary */}
-          <div className="relative overflow-hidden rounded-md bg-parchment text-parchment-950 shadow-parchment">
-            <div className="flex items-start justify-between gap-4 p-6">
-              <div>
-                <p className="font-label text-sm text-parchment-700">Paket</p>
-                <p className="font-heading text-xl">{pkg.name}</p>
+      {/* Order form gated until photoboothConfig.orderSchedule.opensAt */}
+      <OrderScheduleGate
+        aside={
+          <aside className="flex flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
+            {/* Ticket-style package summary */}
+            <div className="relative overflow-hidden rounded-md bg-parchment text-parchment-950 shadow-parchment">
+              <div className="flex items-start justify-between gap-4 p-6">
+                <div>
+                  <p className="font-label text-sm text-parchment-700">Paket</p>
+                  <p className="font-heading text-xl">{pkg.name}</p>
+                </div>
+                <Image
+                  src={art.crown.src}
+                  width={art.crown.w}
+                  height={art.crown.h}
+                  alt=""
+                  className="w-16"
+                />
               </div>
+              <ul className="flex flex-col gap-2 px-6 pb-6">
+                {pkg.perks.map((perk) => (
+                  <li key={perk} className="flex items-start gap-2">
+                    <Icon
+                      name="check"
+                      size={18}
+                      className="mt-1 shrink-0 text-crimson-600"
+                    />
+                    {perk}
+                  </li>
+                ))}
+              </ul>
+              <div className="flex items-baseline justify-between border-t-2 border-dashed border-parchment-500 px-6 py-5">
+                <span className="font-label text-parchment-700">
+                  Harga / sesi
+                </span>
+                <span className="font-label text-3xl font-bold text-crimson-700">
+                  {formatIDR(pkg.price)}
+                </span>
+              </div>
+            </div>
+            <p className="text-sm text-parchment-400">
+              Tanpa booking jam. Kami melayani antrean sesuai urutan pemesanan
+              tiket photobooth. Tiket beserta nomer antrean didapatkan setelah
+              pembayaran.
+            </p>
+            <div className="flex items-center justify-between gap-4 rounded-md border border-gold-700/40 bg-crimson-900/45 px-4 py-3">
+              <span className="font-label text-sm text-parchment-300">
+                Partner resmi
+              </span>
               <Image
-                src={art.crown.src}
-                width={art.crown.w}
-                height={art.crown.h}
-                alt=""
-                className="w-16"
+                src={art.pixl.src}
+                width={art.pixl.w}
+                height={art.pixl.h}
+                alt={site.sponsor.name}
+                className="h-7 w-auto"
               />
             </div>
-            <ul className="flex flex-col gap-2 px-6 pb-6">
-              {pkg.perks.map((perk) => (
-                <li key={perk} className="flex items-start gap-2">
-                  <Icon
-                    name="check"
-                    size={18}
-                    className="mt-1 shrink-0 text-crimson-600"
-                  />
-                  {perk}
-                </li>
-              ))}
-            </ul>
-            <div className="flex items-baseline justify-between border-t-2 border-dashed border-parchment-500 px-6 py-5">
-              <span className="font-label text-parchment-700">
-                Harga / sesi
-              </span>
-              <span className="font-label text-3xl font-bold text-crimson-700">
-                {formatIDR(pkg.price)}
-              </span>
-            </div>
-          </div>
-          <p className="text-sm text-parchment-400">
-            Tanpa booking jam. Kami melayani antrean sesuai urutan pemesanan
-            tiket photobooth. Tiket beserta nomer antrean didapatkan setelah
-            pembayaran.
-          </p>
-          <div className="flex items-center justify-between gap-4 rounded-md border border-gold-700/40 bg-crimson-900/45 px-4 py-3">
-            <span className="font-label text-sm text-parchment-300">
-              Partner resmi
-            </span>
-            <Image
-              src={art.pixl.src}
-              width={art.pixl.w}
-              height={art.pixl.h}
-              alt={site.sponsor.name}
-              className="h-7 w-auto"
-            />
-          </div>
-        </aside>
-      </div>
+          </aside>
+        }
+      />
     </main>
   );
 }
