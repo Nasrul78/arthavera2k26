@@ -219,18 +219,6 @@ export function OrderForm() {
 
   return (
     <SectionCard eyebrow="Langkah 1 dari 3" title="Data pemesan">
-      {quota && (
-        <div className="mb-5 inline-flex items-center gap-2 rounded-sm border border-gold-600/50 bg-crimson-950/75 px-3 py-1.5 text-sm text-parchment-200">
-          <Icon name="crown" size={15} className="icon-gilded shrink-0" />
-          <span>
-            Sisa kuota:{" "}
-            <strong className="font-label text-parchment-50">
-              {quota.remaining} / {quota.maxFixOrders}
-            </strong>{" "}
-            tiket
-          </span>
-        </div>
-      )}
       <form noValidate onSubmit={onSubmit} className="flex flex-col gap-5">
         <Field id="name" label="Nama Lengkap" required error={nameError}>
           <TextInput
