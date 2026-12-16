@@ -7,7 +7,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   photoboothConfig,
   formatIDR,
-  formatUniqueCode,
 } from "@/config/photobooth";
 import { buildDynamicQrisPayload } from "@/lib/photobooth/qris";
 import {
@@ -270,8 +269,6 @@ export function QrisCard({
   const { package: pkg, payment, quota: quotaConfig } = photoboothConfig;
   const total = order?.total ?? pkg.price;
   const activeQrUrl = qrUrl ?? payment.qrImage;
-  const activeMerchantName = merchantName || payment.merchantName;
-  const activeNmid = nmid || payment.nmid;
   const confirmWhatsappUrl = supportWhatsapp
     ? `https://wa.me/${supportWhatsapp}?text=${encodeURIComponent(payment.confirmWhatsappMessage)}`
     : null;
@@ -399,14 +396,9 @@ export function QrisCard({
                 )}
               </div>
 
-              <p className="mt-2 font-label text-xs tracking-wide text-parchment-700">
-                {activeMerchantName}
-                {activeNmid ? ` · NMID ${activeNmid}` : ""}
-              </p>
-
-              <div className="mt-3.5 flex flex-col items-center gap-1.5">
+              <div className="mt-4 flex flex-col items-center gap-1.5">
                 <p className="font-label text-xs tracking-wider text-parchment-700">
-                  Nominal Pembayaran (ID #{formatUniqueCode(order.uniqueCode)})
+                  Nominal Pembayaran
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-2.5">
                   <p className="font-label text-2xl font-bold text-crimson-700 sm:text-3xl">
@@ -458,7 +450,7 @@ export function QrisCard({
                     size={14}
                     className="motion-safe:animate-spin text-crimson-700"
                   />
-                  Waiting for payment
+                  Menunggu pembayaran masuk
                 </p>
 
                 <Button
