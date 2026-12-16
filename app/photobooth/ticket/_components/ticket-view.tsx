@@ -1,12 +1,20 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { photoboothConfig } from "@/config/photobooth";
 import { art, site } from "@/config/site";
 import {
+  clearStoredOrder,
+  clearStoredTicket,
   createPreviewTicket,
   isValidUuid,
   notifyPhotoboothStorage,
@@ -77,13 +85,16 @@ export function TicketView() {
       const storedOrder = parseStoredOrder(parsed.order);
       const ticketId = storedTicket?.id;
       const orderId = storedOrder?.id;
-      const targetOrderId = isValidUuid(urlOrderId)
-        ? urlOrderId.trim()
-        : isValidUuid(ticketId)
-          ? ticketId
-          : isValidUuid(orderId)
-            ? orderId
-            : null;
+      const targetOrderId =
+        urlOrderId !== null
+          ? isValidUuid(urlOrderId)
+            ? urlOrderId.trim()
+            : null
+          : isValidUuid(ticketId)
+            ? ticketId
+            : isValidUuid(orderId)
+              ? orderId
+              : null;
       const bypass = readAdminDevBypass(searchParams);
       return {
         storedTicket,
@@ -109,38 +120,39 @@ export function TicketView() {
 
   const matchingStoredTicket =
     snapshot.storedTicket &&
-    (!snapshot.targetOrderId || snapshot.storedTicket.id === snapshot.targetOrderId)
+    (!snapshot.targetOrderId ||
+      snapshot.storedTicket.id === snapshot.targetOrderId ||
+      snapshot.storedTicket.ticketId === snapshot.targetOrderId)
       ? snapshot.storedTicket
       : null;
 
   const isFetchingTicket = Boolean(
     snapshot.targetOrderId &&
-      !matchingStoredTicket &&
       remoteState?.fetchedId !== snapshot.targetOrderId,
   );
 
   const ticket = useMemo<Ticket | null>(() => {
     if (!hydrated) return null;
-    if (
-      snapshot.targetOrderId &&
-      remoteState?.fetchedId === snapshot.targetOrderId &&
-      remoteState.ticket
-    ) {
-      return remoteState.ticket;
+    if (snapshot.targetOrderId) {
+      if (remoteState?.fetchedId === snapshot.targetOrderId) {
+        return remoteState.ticket;
+      }
+      return matchingStoredTicket;
     }
-    if (matchingStoredTicket) return matchingStoredTicket;
-    if (!isFetchingTicket && snapshot.bypass) {
-      return createPreviewTicket(remoteState?.order ?? snapshot.storedOrder);
+    if (urlOrderId === null && snapshot.bypass) {
+      return createPreviewTicket(snapshot.storedOrder);
     }
     return null;
-  }, [hydrated, snapshot, remoteState, matchingStoredTicket, isFetchingTicket]);
+  }, [hydrated, snapshot, urlOrderId, remoteState, matchingStoredTicket]);
 
   const unpaidOrder = useMemo<Order | null>(() => {
     if (
       snapshot.targetOrderId &&
       remoteState?.fetchedId === snapshot.targetOrderId
     ) {
-      return remoteState.order && !remoteState.ticket ? remoteState.order : null;
+      return remoteState.order && !remoteState.ticket
+        ? remoteState.order
+        : null;
     }
     return snapshot.storedOrder;
   }, [snapshot, remoteState]);
@@ -161,16 +173,36 @@ export function TicketView() {
       .then(async (res) => {
         if (cancelled) return;
         if (!res.ok) {
+          if (res.status === 404) {
+            clearStoredTicket();
+            if (snapshot.storedOrder?.id === orderId) {
+              clearStoredOrder();
+            }
+          }
           setRemoteState({ fetchedId: orderId, order: null, ticket: null });
           return;
         }
-        const data = (await res.json()) as { order: Order; ticket: Ticket | null };
+        const data = (await res.json()) as {
+          order: Order;
+          ticket: Ticket | null;
+        };
         if (cancelled) return;
-        writeStoredOrder(data.order);
-        if (data.ticket) {
-          writeStoredTicket(data.ticket);
+        if (data.order.status === "expired" || data.order.status === "cancelled") {
+          clearStoredOrder();
+          clearStoredTicket();
+        } else {
+          writeStoredOrder(data.order);
+          if (data.ticket) {
+            writeStoredTicket(data.ticket);
+          } else {
+            clearStoredTicket();
+          }
         }
-        setRemoteState({ fetchedId: orderId, order: data.order, ticket: data.ticket });
+        setRemoteState({
+          fetchedId: orderId,
+          order: data.order,
+          ticket: data.ticket,
+        });
       })
       .catch(() => {
         if (!cancelled) {
@@ -181,7 +213,7 @@ export function TicketView() {
     return () => {
       cancelled = true;
     };
-  }, [hydrated, snapshot.targetOrderId]);
+  }, [hydrated, snapshot.targetOrderId, snapshot.storedOrder?.id]);
 
   useEffect(() => {
     if (!hydrated || isFetchingTicket || ticket) return;
@@ -194,17 +226,36 @@ export function TicketView() {
     }
     const liveTicket = parseStoredTicket(liveRawTicket);
     const liveUrlId = new URLSearchParams(window.location.search).get("id");
-    if (liveTicket || (isValidUuid(liveUrlId) && remoteState?.fetchedId !== liveUrlId.trim())) {
+    const dbReturnedNull =
+      snapshot.targetOrderId !== null && remoteState?.fetchedId === snapshot.targetOrderId;
+    if (
+      !dbReturnedNull &&
+      (liveTicket || (isValidUuid(liveUrlId) && remoteState?.fetchedId !== liveUrlId.trim()))
+    ) {
       notifyPhotoboothStorage();
       return;
     }
 
-    if (unpaidOrder?.id) {
-      router.replace(`/photobooth/payment?id=${encodeURIComponent(unpaidOrder.id)}`);
+    if (unpaidOrder?.id && unpaidOrder.status === "pending") {
+      router.replace(
+        `/photobooth/payment?id=${encodeURIComponent(unpaidOrder.id)}`,
+      );
     } else {
-      router.replace(unpaidOrder ? "/photobooth/payment" : "/photobooth/order");
+      router.replace(
+        unpaidOrder && unpaidOrder.status === "pending"
+          ? "/photobooth/payment"
+          : "/photobooth/order",
+      );
     }
-  }, [hydrated, isFetchingTicket, ticket, unpaidOrder, remoteState?.fetchedId, router]);
+  }, [
+    hydrated,
+    isFetchingTicket,
+    ticket,
+    unpaidOrder,
+    snapshot.targetOrderId,
+    remoteState?.fetchedId,
+    router,
+  ]);
 
   const [showTicket, setShowTicket] = useState(false);
 
@@ -217,8 +268,13 @@ export function TicketView() {
 
   useEffect(() => {
     if (!ticket) return;
-    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const timer = window.setTimeout(() => setShowTicket(true), reduced ? 450 : CELEBRATION_MS);
+    const reduced = window.matchMedia?.(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    const timer = window.setTimeout(
+      () => setShowTicket(true),
+      reduced ? 450 : CELEBRATION_MS,
+    );
     return () => window.clearTimeout(timer);
   }, [ticket]);
 
@@ -247,7 +303,11 @@ export function TicketView() {
         className="flex w-full max-w-sm flex-col items-center justify-center gap-5 text-center"
       >
         <div className="motion-safe:animate-[float_1.8s_ease-in-out_infinite]">
-          <div role="progressbar" aria-label="Menyiapkan tiket" className="relative grid size-28 place-items-center">
+          <div
+            role="progressbar"
+            aria-label="Menyiapkan tiket"
+            className="relative grid size-28 place-items-center"
+          >
             <svg
               viewBox="0 0 112 112"
               className="absolute inset-0 size-full -rotate-90 motion-safe:animate-[ring-spin-progressive_1.75s_cubic-bezier(0.4,0,0.2,1)_forwards]"
@@ -286,8 +346,12 @@ export function TicketView() {
         </div>
 
         <div className="space-y-1">
-          <h1 className="font-heading text-2xl text-parchment-50">Pembayaran Masuk!</h1>
-          <p className="font-label text-sm text-gold-300">Menyiapkan tiket dan nomor antreanmu...</p>
+          <h1 className="font-heading text-2xl text-parchment-50">
+            Pembayaran Masuk!
+          </h1>
+          <p className="font-label text-sm text-gold-300">
+            Menyiapkan tiket dan nomor antreanmu...
+          </p>
         </div>
 
         <button
@@ -308,12 +372,20 @@ export function TicketView() {
       {/* Compact crimson header */}
       <header className="flex items-center justify-between gap-3 border-b-2 border-gold-500 bg-banner px-5 py-3 text-parchment-50">
         <div className="flex items-center gap-2.5">
-          <Image src={art.logo.src} width={art.logo.w} height={art.logo.h} alt="" className="h-9 w-auto" />
+          <Image
+            src={art.logo.src}
+            width={art.logo.w}
+            height={art.logo.h}
+            alt=""
+            className="h-9 w-auto"
+          />
           <div className="leading-tight">
             <p className="font-label text-[11px] tracking-wider text-gold-200">
               {site.name} {site.edition}
             </p>
-            <h1 className="font-heading text-base text-parchment-50">Tiket Photobooth</h1>
+            <h1 className="font-heading text-base text-parchment-50">
+              Tiket Photobooth
+            </h1>
           </div>
         </div>
       </header>
@@ -321,11 +393,15 @@ export function TicketView() {
       {/* Queue number + Ticket QR side-by-side */}
       <div className="flex items-center justify-between gap-4 px-5 py-4">
         <div>
-          <p className="font-label text-[11px] font-bold tracking-widest text-parchment-700">Nomor Antrean</p>
+          <p className="font-label text-[11px] font-bold tracking-widest text-parchment-700">
+            Nomor Antrean
+          </p>
           <p className="mt-1 font-label text-4xl font-bold leading-none tracking-wider text-crimson-700 sm:text-5xl">
             {ticket.queueNumber}
           </p>
-          <p className="mt-2 font-mono text-xs text-parchment-700">{ticket.ticketCode}</p>
+          <p className="mt-2 font-mono text-xs text-parchment-700">
+            {ticket.ticketCode}
+          </p>
         </div>
         <div className="shrink-0 rounded-sm border border-parchment-400 bg-parchment-50 p-2 shadow-xs">
           <QrMatrixSvg
@@ -338,17 +414,27 @@ export function TicketView() {
 
       {/* Perforated tear-off divider */}
       <div className="relative flex items-center">
-        <span aria-hidden className="absolute -left-2.5 size-5 rounded-full bg-crimson-950 print:bg-white" />
+        <span
+          aria-hidden
+          className="absolute -left-2.5 size-5 rounded-full bg-crimson-950 print:bg-white"
+        />
         <hr className="w-full border-t-2 border-dashed border-parchment-500" />
-        <span aria-hidden className="absolute -right-2.5 size-5 rounded-full bg-crimson-950 print:bg-white" />
+        <span
+          aria-hidden
+          className="absolute -right-2.5 size-5 rounded-full bg-crimson-950 print:bg-white"
+        />
       </div>
 
       {/* Essential identification + Red LUNAS ink stamp */}
       <div className="px-5 py-3.5 text-sm">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="font-label text-[11px] font-bold tracking-wider text-parchment-700">Nama Pemesan</p>
-            <p className="truncate text-base font-bold text-parchment-950">{ticket.name}</p>
+            <p className="font-label text-[11px] font-bold tracking-wider text-parchment-700">
+              Nama Pemesan
+            </p>
+            <p className="truncate text-base font-bold text-parchment-950">
+              {ticket.name}
+            </p>
           </div>
 
           <div
@@ -363,11 +449,17 @@ export function TicketView() {
 
         <dl className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-2.5">
           <div>
-            <dt className="font-label text-[11px] font-bold tracking-wider text-parchment-700">WhatsApp</dt>
-            <dd className="font-medium text-parchment-950">+{ticket.whatsapp}</dd>
+            <dt className="font-label text-[11px] font-bold tracking-wider text-parchment-700">
+              WhatsApp
+            </dt>
+            <dd className="font-medium text-parchment-950">
+              +{ticket.whatsapp}
+            </dd>
           </div>
           <div>
-            <dt className="font-label text-[11px] font-bold tracking-wider text-parchment-700">Sesi</dt>
+            <dt className="font-label text-[11px] font-bold tracking-wider text-parchment-700">
+              Sesi
+            </dt>
             <dd className="font-medium text-parchment-950">
               {pkg.name} · {ticket.groupSize} org
             </dd>
@@ -377,10 +469,18 @@ export function TicketView() {
 
       {/* Compact print / back actions */}
       <div className="flex items-center justify-between gap-3 border-t border-parchment-400/80 bg-parchment-100/85 px-5 py-3 print:hidden">
-        <Button type="button" variant="royal" className="px-4 py-2 text-sm" onClick={() => window.print()}>
+        <Button
+          type="button"
+          variant="royal"
+          className="px-4 py-2 text-sm"
+          onClick={() => window.print()}
+        >
           <Icon name="download" size={16} /> Simpan / Cetak
         </Button>
-        <Link href="/" className="font-label text-xs font-bold text-parchment-800 underline underline-offset-4 hover:text-crimson-700">
+        <Link
+          href="/"
+          className="font-label text-xs font-bold text-parchment-800 underline underline-offset-4 hover:text-crimson-700"
+        >
           Beranda
         </Link>
       </div>

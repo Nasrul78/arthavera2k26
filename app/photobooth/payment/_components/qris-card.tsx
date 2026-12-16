@@ -79,11 +79,14 @@ export function QrisCard({ qrUrl }: QrisCardProps) {
       };
       const storedOrder = parseStoredOrder(parsed.rawOrder);
       const storedId = storedOrder?.id;
-      const targetOrderId = isValidUuid(urlOrderId)
-        ? urlOrderId.trim()
-        : isValidUuid(storedId)
-          ? storedId
-          : null;
+      const targetOrderId =
+        urlOrderId !== null
+          ? isValidUuid(urlOrderId)
+            ? urlOrderId.trim()
+            : null
+          : isValidUuid(storedId)
+            ? storedId
+            : null;
       const bypass = readAdminDevBypass(searchParams);
       return { storedOrder, targetOrderId, bypass };
     } catch {
@@ -104,23 +107,20 @@ export function QrisCard({ qrUrl }: QrisCardProps) {
 
   const isFetchingInitialOrder = Boolean(
     snapshot.targetOrderId &&
-      !matchingStoredOrder &&
       remoteState?.fetchedId !== snapshot.targetOrderId,
   );
 
   const order = useMemo<Order | null>(() => {
     if (!hydrated) return null;
-    if (
-      snapshot.targetOrderId &&
-      remoteState?.fetchedId === snapshot.targetOrderId &&
-      remoteState.order
-    ) {
-      return remoteState.order;
+    if (snapshot.targetOrderId) {
+      if (remoteState?.fetchedId === snapshot.targetOrderId) {
+        return remoteState.order;
+      }
+      return matchingStoredOrder;
     }
-    if (matchingStoredOrder) return matchingStoredOrder;
-    if (!isFetchingInitialOrder && snapshot.bypass) return createPreviewOrder();
+    if (urlOrderId === null && snapshot.bypass) return createPreviewOrder();
     return null;
-  }, [hydrated, snapshot, remoteState, matchingStoredOrder, isFetchingInitialOrder]);
+  }, [hydrated, snapshot, urlOrderId, remoteState, matchingStoredOrder]);
 
   // Refresh storage snapshot whenever this route mounts or reactivates from React <Activity>.
   useEffect(() => {
@@ -143,10 +143,18 @@ export function QrisCard({ qrUrl }: QrisCardProps) {
         if (cancelled) return;
 
         if (res.status === 404) {
+          if (matchingStoredOrder?.id === orderId) {
+            clearStoredOrder();
+          }
           setRemoteState({ fetchedId: orderId, order: null });
           return;
         }
-        if (!res.ok) return;
+        if (!res.ok) {
+          setRemoteState((prev) =>
+            prev?.fetchedId === orderId ? prev : { fetchedId: orderId, order: matchingStoredOrder },
+          );
+          return;
+        }
 
         const data = (await res.json()) as { order: Order; ticket: Ticket | null };
         if (cancelled) return;
@@ -170,7 +178,9 @@ export function QrisCard({ qrUrl }: QrisCardProps) {
         writeStoredOrder(data.order);
         setRemoteState({ fetchedId: orderId, order: data.order });
       } catch {
-        // Ignore transient network failures during polling
+        setRemoteState((prev) =>
+          prev?.fetchedId === orderId ? prev : { fetchedId: orderId, order: matchingStoredOrder },
+        );
       }
     };
 
@@ -194,7 +204,7 @@ export function QrisCard({ qrUrl }: QrisCardProps) {
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [hydrated, snapshot.targetOrderId, snapshot.bypass, router]);
+  }, [hydrated, snapshot.targetOrderId, snapshot.bypass, matchingStoredOrder, router]);
 
   useEffect(() => {
     if (!hydrated || isFetchingInitialOrder || order) return;
@@ -208,13 +218,15 @@ export function QrisCard({ qrUrl }: QrisCardProps) {
     }
     const liveOrder = parseStoredOrder(liveRawOrder);
     const liveUrlId = new URLSearchParams(window.location.search).get("id");
-    if (liveOrder || isValidUuid(liveUrlId)) {
+    const dbReturnedNull =
+      snapshot.targetOrderId !== null && remoteState?.fetchedId === snapshot.targetOrderId;
+    if (!dbReturnedNull && (liveOrder || isValidUuid(liveUrlId))) {
       notifyPhotoboothStorage();
       return;
     }
 
     router.replace("/photobooth/order");
-  }, [hydrated, isFetchingInitialOrder, order, router]);
+  }, [hydrated, isFetchingInitialOrder, order, snapshot.targetOrderId, remoteState?.fetchedId, router]);
 
   const [copied, setCopied] = useState(false);
   const copyTimerRef = useRef<number | null>(null);

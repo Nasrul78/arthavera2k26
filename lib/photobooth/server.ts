@@ -1,7 +1,7 @@
 import "server-only";
 
 import { timingSafeEqual } from "node:crypto";
-import { and, asc, eq, lt, sql } from "drizzle-orm";
+import { and, asc, eq, lt, or, sql } from "drizzle-orm";
 import { photoboothConfig } from "@/config/photobooth";
 import {
   getDb,
@@ -214,12 +214,13 @@ export async function createOrUpdateOrder(
   };
 }
 
-/** Fetch an order and its issued ticket (if paid) by UUID. */
+/** Fetch an order and its issued ticket (if paid) by order UUID or ticket UUID. */
 export async function getOrderWithTicket(
-  orderId: string,
+  id: string,
 ): Promise<{ order: Order; ticket: Ticket | null } | null> {
-  if (!isValidUuid(orderId)) return null;
+  if (!isValidUuid(id)) return null;
   const db = getDb();
+  const trimmedId = id.trim();
 
   const rows = await db
     .select({
@@ -228,7 +229,7 @@ export async function getOrderWithTicket(
     })
     .from(photoboothOrders)
     .leftJoin(photoboothTickets, eq(photoboothTickets.orderId, photoboothOrders.id))
-    .where(eq(photoboothOrders.id, orderId.trim()))
+    .where(or(eq(photoboothOrders.id, trimmedId), eq(photoboothTickets.id, trimmedId)))
     .limit(1);
 
   const row = rows[0];
