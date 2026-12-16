@@ -3,14 +3,19 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { photoboothConfig, formatIDR } from "@/config/photobooth";
 import {
+  clearStoredOrder,
   createPreviewOrder,
   isValidUuid,
+  notifyPhotoboothStorage,
   parseStoredOrder,
   readAdminDevBypass,
+  subscribePhotoboothStorage,
   syncAdminDevBypassStorage,
+  writeStoredOrder,
+  writeStoredTicket,
   type Order,
   type Ticket,
 } from "@/lib/photobooth/order";
@@ -20,23 +25,21 @@ import { QrMatrixSvg, renderQrPng } from "../../_components/qr-matrix";
 
 const SSR_SENTINEL = "__SSR__";
 const POLL_INTERVAL_MS = 4000;
-const subscribeStorage = () => () => {};
 const getServerSnapshot = () => SSR_SENTINEL;
 
-function readPaymentSnapshot(): string {
+function readPaymentStorage(): string {
   let rawOrder: string | null = null;
-  let urlOrderId: string | null = null;
+  let adminFlag: string | null = null;
   try {
     rawOrder = sessionStorage.getItem(photoboothConfig.storageKey);
+    adminFlag =
+      sessionStorage.getItem(photoboothConfig.adminBypassStorageKey) ??
+      localStorage.getItem(photoboothConfig.adminBypassStorageKey);
   } catch {
     rawOrder = null;
+    adminFlag = null;
   }
-  try {
-    urlOrderId = new URLSearchParams(window.location.search).get("id");
-  } catch {
-    urlOrderId = null;
-  }
-  return JSON.stringify({ rawOrder, urlOrderId, bypass: readAdminDevBypass() });
+  return JSON.stringify({ rawOrder, adminFlag });
 }
 
 function triggerDownload(url: string, filename: string) {
@@ -55,30 +58,38 @@ export type QrisCardProps = {
 
 export function QrisCard({ qrUrl }: QrisCardProps) {
   const router = useRouter();
-  const rawSnapshot = useSyncExternalStore(subscribeStorage, readPaymentSnapshot, getServerSnapshot);
-  const hydrated = rawSnapshot !== SSR_SENTINEL;
+  const searchParams = useSearchParams();
+  const rawStorage = useSyncExternalStore(
+    subscribePhotoboothStorage,
+    readPaymentStorage,
+    getServerSnapshot,
+  );
+  const hydrated = rawStorage !== SSR_SENTINEL;
+
+  const urlOrderId = searchParams.get("id");
 
   const snapshot = useMemo(() => {
     if (!hydrated) {
       return { storedOrder: null, targetOrderId: null, bypass: false };
     }
     try {
-      const parsed = JSON.parse(rawSnapshot) as {
+      const parsed = JSON.parse(rawStorage) as {
         rawOrder: string | null;
-        urlOrderId: string | null;
-        bypass: boolean;
+        adminFlag: string | null;
       };
       const storedOrder = parseStoredOrder(parsed.rawOrder);
-      const targetOrderId = isValidUuid(parsed.urlOrderId)
-        ? parsed.urlOrderId.trim()
-        : isValidUuid(storedOrder?.id)
-          ? storedOrder.id
+      const storedId = storedOrder?.id;
+      const targetOrderId = isValidUuid(urlOrderId)
+        ? urlOrderId.trim()
+        : isValidUuid(storedId)
+          ? storedId
           : null;
-      return { storedOrder, targetOrderId, bypass: parsed.bypass };
+      const bypass = readAdminDevBypass(searchParams);
+      return { storedOrder, targetOrderId, bypass };
     } catch {
       return { storedOrder: null, targetOrderId: null, bypass: false };
     }
-  }, [hydrated, rawSnapshot]);
+  }, [hydrated, rawStorage, urlOrderId, searchParams]);
 
   const [remoteState, setRemoteState] = useState<{
     fetchedId: string;
@@ -111,9 +122,11 @@ export function QrisCard({ qrUrl }: QrisCardProps) {
     return null;
   }, [hydrated, snapshot, remoteState, matchingStoredOrder, isFetchingInitialOrder]);
 
+  // Refresh storage snapshot whenever this route mounts or reactivates from React <Activity>.
   useEffect(() => {
-    syncAdminDevBypassStorage();
-  }, []);
+    syncAdminDevBypassStorage(searchParams);
+    notifyPhotoboothStorage();
+  }, [searchParams]);
 
   // Poll Neon PostgreSQL for live QRIS payment confirmation so the page advances automatically.
   useEffect(() => {
@@ -139,22 +152,14 @@ export function QrisCard({ qrUrl }: QrisCardProps) {
         if (cancelled) return;
 
         if (data.order.status === "paid" && data.ticket) {
-          try {
-            sessionStorage.setItem(photoboothConfig.storageKey, JSON.stringify(data.order));
-            sessionStorage.setItem(photoboothConfig.ticketStorageKey, JSON.stringify(data.ticket));
-          } catch {
-            // Ignore storage errors
-          }
+          writeStoredOrder(data.order);
+          writeStoredTicket(data.ticket);
           router.replace(`/photobooth/ticket?id=${encodeURIComponent(orderId)}`);
           return;
         }
 
         if (data.order.status === "expired" || data.order.status === "cancelled") {
-          try {
-            sessionStorage.removeItem(photoboothConfig.storageKey);
-          } catch {
-            // Ignore storage errors
-          }
+          clearStoredOrder();
           setRemoteState({ fetchedId: orderId, order: null });
           if (!snapshot.bypass) {
             router.replace("/photobooth/order");
@@ -162,11 +167,7 @@ export function QrisCard({ qrUrl }: QrisCardProps) {
           return;
         }
 
-        try {
-          sessionStorage.setItem(photoboothConfig.storageKey, JSON.stringify(data.order));
-        } catch {
-          // Ignore storage errors
-        }
+        writeStoredOrder(data.order);
         setRemoteState({ fetchedId: orderId, order: data.order });
       } catch {
         // Ignore transient network failures during polling
@@ -196,9 +197,23 @@ export function QrisCard({ qrUrl }: QrisCardProps) {
   }, [hydrated, snapshot.targetOrderId, snapshot.bypass, router]);
 
   useEffect(() => {
-    if (hydrated && !isFetchingInitialOrder && !order) {
-      router.replace("/photobooth/order");
+    if (!hydrated || isFetchingInitialOrder || order) return;
+
+    // Verify live storage & URL directly before redirecting in case <Activity> just reactivated.
+    let liveRawOrder: string | null = null;
+    try {
+      liveRawOrder = sessionStorage.getItem(photoboothConfig.storageKey);
+    } catch {
+      liveRawOrder = null;
     }
+    const liveOrder = parseStoredOrder(liveRawOrder);
+    const liveUrlId = new URLSearchParams(window.location.search).get("id");
+    if (liveOrder || isValidUuid(liveUrlId)) {
+      notifyPhotoboothStorage();
+      return;
+    }
+
+    router.replace("/photobooth/order");
   }, [hydrated, isFetchingInitialOrder, order, router]);
 
   const [copied, setCopied] = useState(false);

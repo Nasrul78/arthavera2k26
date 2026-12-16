@@ -135,8 +135,9 @@ export default function PhotoboothOrderPage() {
             </div>
           </div>
           <p className="text-sm text-parchment-400">
-            Tanpa booking jam. Kami melayani antrean sesuai urutan kedatangan di
-            lokasi. Tiket beserta nomer antrean didapatkan setelah pembayaran.
+            Tanpa booking jam. Kami melayani antrean sesuai urutan pemesanan
+            tiket photobooth. Tiket beserta nomer antrean didapatkan setelah
+            pembayaran.
           </p>
           <div className="flex items-center justify-between gap-4 rounded-md border border-gold-700/40 bg-crimson-900/45 px-4 py-3">
             <span className="font-label text-sm text-parchment-300">

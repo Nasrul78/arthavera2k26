@@ -4,8 +4,10 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { photoboothConfig, formatIDR } from "@/config/photobooth";
 import {
+  clearStoredTicket,
   parseStoredOrder,
   validateOrder,
+  writeStoredOrder,
   type Order,
   type OrderErrors,
   type OrderInput,
@@ -30,7 +32,7 @@ export function OrderForm() {
   const [serverErrors, setServerErrors] = useState<OrderErrors>({});
   const [draftOrderId, setDraftOrderId] = useState<string | undefined>(undefined);
   const [order, setOrder] = useState<Order | null>(null);
-  const { group, package: pkg, storageKey, ticketStorageKey } = photoboothConfig;
+  const { group, package: pkg, storageKey } = photoboothConfig;
 
   const clientErrors = validateOrder(values);
   const isValid = Object.keys(clientErrors).length === 0;
@@ -92,12 +94,8 @@ export function OrderForm() {
         return;
       }
 
-      try {
-        sessionStorage.setItem(storageKey, JSON.stringify(data.order));
-        sessionStorage.removeItem(ticketStorageKey);
-      } catch {
-        // Ignore storage errors
-      }
+      writeStoredOrder(data.order);
+      clearStoredTicket();
 
       setDraftOrderId(data.order.id);
       setOrder(data.order);

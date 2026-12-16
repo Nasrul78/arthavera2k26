@@ -1,5 +1,7 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { site } from "@/config/site";
+import { LoadingScreen } from "@/components/ui/loading-screen";
 import { QrisCard } from "./_components/qris-card";
 
 export const metadata: Metadata = {
@@ -12,7 +14,17 @@ export const metadata: Metadata = {
 export default function PhotoboothPaymentPage() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center gap-6 px-4 py-8 sm:px-6 sm:py-10">
-      <QrisCard />
+      <Suspense
+        fallback={
+          <LoadingScreen
+            fullScreen={false}
+            className="flex-1"
+            label="Memeriksa data pemesan..."
+          />
+        }
+      >
+        <QrisCard />
+      </Suspense>
     </main>
   );
 }

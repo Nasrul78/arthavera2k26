@@ -34,10 +34,73 @@ export type Ticket = Order & {
 export type OrderErrors = Partial<Record<keyof OrderInput, string>>;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const PHOTOBOOTH_STORAGE_EVENT = "arthavera:photobooth-storage";
 
 export function isValidUuid(value: string | null | undefined): value is string {
   return typeof value === "string" && UUID_RE.test(value.trim());
+}
+
+/** Notify same-tab `useSyncExternalStore` subscribers after mutating sessionStorage or reactivating `<Activity>`. */
+export function notifyPhotoboothStorage(): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new Event(PHOTOBOOTH_STORAGE_EVENT));
+}
+
+/** Subscribe to both same-tab and cross-tab photobooth storage updates. */
+export function subscribePhotoboothStorage(onStoreChange: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener(PHOTOBOOTH_STORAGE_EVENT, onStoreChange);
+  window.addEventListener("storage", onStoreChange);
+  window.addEventListener("popstate", onStoreChange);
+  window.addEventListener("focus", onStoreChange);
+  return () => {
+    window.removeEventListener(PHOTOBOOTH_STORAGE_EVENT, onStoreChange);
+    window.removeEventListener("storage", onStoreChange);
+    window.removeEventListener("popstate", onStoreChange);
+    window.removeEventListener("focus", onStoreChange);
+  };
+}
+
+export function writeStoredOrder(order: Order): void {
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.setItem(photoboothConfig.storageKey, JSON.stringify(order));
+  } catch {
+    // Ignore storage quota / privacy errors
+  }
+  notifyPhotoboothStorage();
+}
+
+export function clearStoredOrder(): void {
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.removeItem(photoboothConfig.storageKey);
+  } catch {
+    // Ignore storage errors
+  }
+  notifyPhotoboothStorage();
+}
+
+export function writeStoredTicket(ticket: Ticket): void {
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.setItem(photoboothConfig.ticketStorageKey, JSON.stringify(ticket));
+  } catch {
+    // Ignore storage errors
+  }
+  notifyPhotoboothStorage();
+}
+
+export function clearStoredTicket(): void {
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.removeItem(photoboothConfig.ticketStorageKey);
+  } catch {
+    // Ignore storage errors
+  }
+  notifyPhotoboothStorage();
 }
 
 /** Normalise Indonesian WhatsApp numbers to 62xxxxxxxxxx. Returns null if invalid. */
@@ -264,12 +327,14 @@ export function createPreviewTicket(order?: Order | null): Ticket {
  * via `?admin=1` / `?dev=1` / `?preview=1` (persisted in sessionStorage via `syncAdminDevBypassStorage`;
  * pass `=0` to exit, or `?guard=1` in development to test the redirect guard).
  */
-export function readAdminDevBypass(): boolean {
+export function readAdminDevBypass(
+  searchParams?: Pick<URLSearchParams, "get" | "has"> | null,
+): boolean {
   if (typeof window === "undefined") return false;
   const key = photoboothConfig.adminBypassStorageKey;
 
   try {
-    const params = new URLSearchParams(window.location.search);
+    const params = searchParams ?? new URLSearchParams(window.location.search);
     if (params.get("guard") === "1") return false;
 
     const explicitValues = [
@@ -300,12 +365,14 @@ export function readAdminDevBypass(): boolean {
 }
 
 /** Sync `?admin` / `?dev` / `?preview` query flags to sessionStorage inside an effect. */
-export function syncAdminDevBypassStorage(): void {
+export function syncAdminDevBypassStorage(
+  searchParams?: Pick<URLSearchParams, "get" | "has"> | null,
+): void {
   if (typeof window === "undefined") return;
   const key = photoboothConfig.adminBypassStorageKey;
 
   try {
-    const params = new URLSearchParams(window.location.search);
+    const params = searchParams ?? new URLSearchParams(window.location.search);
     const explicitValues = [
       params.get("admin"),
       params.get("dev"),
@@ -315,12 +382,14 @@ export function syncAdminDevBypassStorage(): void {
     if (explicitValues.some((v) => v === "0" || v === "false")) {
       sessionStorage.removeItem(key);
       localStorage.removeItem(key);
+      notifyPhotoboothStorage();
     } else if (
       params.has("admin") ||
       params.has("dev") ||
       params.has("preview")
     ) {
       sessionStorage.setItem(key, "1");
+      notifyPhotoboothStorage();
     }
   } catch {
     // Ignore storage access errors
