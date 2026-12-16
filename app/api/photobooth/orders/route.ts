@@ -9,7 +9,6 @@ export async function POST(request: NextRequest) {
     const input: OrderInput = {
       name: typeof body.name === "string" ? body.name : "",
       whatsapp: typeof body.whatsapp === "string" ? body.whatsapp : "",
-      email: typeof body.email === "string" ? body.email : "",
       groupSize: typeof body.groupSize === "number" ? body.groupSize : Number(body.groupSize),
       socialConsent: Boolean(body.socialConsent),
       agreeTerms: Boolean(body.agreeTerms),

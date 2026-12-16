@@ -33,7 +33,6 @@ export function serializeOrder(row: PhotoboothOrderRow): Order {
     id: row.id,
     name: row.name,
     whatsapp: row.whatsapp,
-    email: row.email,
     groupSize: row.groupSize,
     socialConsent: row.socialConsent,
     packageId: row.packageId,
@@ -142,7 +141,6 @@ export async function createOrUpdateOrder(
 
   const whatsapp = normalizeWhatsapp(input.whatsapp)!;
   const name = input.name.trim();
-  const email = input.email.trim().toLowerCase();
   const now = new Date();
   const expiresAt = new Date(now.getTime() + PENDING_ORDER_TTL_MS);
 
@@ -152,7 +150,6 @@ export async function createOrUpdateOrder(
       .set({
         name,
         whatsapp,
-        email,
         groupSize: input.groupSize,
         socialConsent: Boolean(input.socialConsent),
         expiresAt,
@@ -185,7 +182,6 @@ export async function createOrUpdateOrder(
         .values({
           name,
           whatsapp,
-          email,
           groupSize: input.groupSize,
           socialConsent: Boolean(input.socialConsent),
           packageId: photoboothConfig.package.id,

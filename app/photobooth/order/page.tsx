@@ -53,8 +53,8 @@ export default function PhotoboothOrderPage() {
               </h1>
               <p className="mt-3 max-w-xl text-lg text-parchment-300">
                 Kenakan mahkota dan jubah kerajaan, lalu abadikan momen Pensi.
-                Hasil cetak 4R langsung jadi di tempat, lengkap dengan soft copy
-                ke WhatsApp.
+                Hasil cetak 4R langsung jadi di tempat, dan soft file diberikan
+                setelah sesi foto selesai.
               </p>
               <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-3 text-parchment-100">
                 {[

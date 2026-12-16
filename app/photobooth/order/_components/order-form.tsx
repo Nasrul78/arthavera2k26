@@ -17,7 +17,6 @@ import { Button, Checkbox, Field, Icon, NumberStepper, SectionCard, TextInput, d
 const initial: OrderInput = {
   name: "",
   whatsapp: "",
-  email: "",
   groupSize: 1,
   socialConsent: false,
   agreeTerms: false,
@@ -117,7 +116,6 @@ export function OrderForm() {
           {[
             ["Nama", order.name],
             ["WhatsApp", `+${order.whatsapp}`],
-            ["Email", order.email],
             ["Jumlah Orang", `${order.groupSize} orang`],
             ["Paket", pkg.name],
             ["Izin publikasi medsos", order.socialConsent ? "Bersedia" : "Tidak"],
@@ -157,7 +155,6 @@ export function OrderForm() {
 
   const nameError = fieldError("name");
   const whatsappError = fieldError("whatsapp");
-  const emailError = fieldError("email");
   const groupSizeError = fieldError("groupSize");
   const agreeTermsError = fieldError("agreeTerms");
 
@@ -178,7 +175,7 @@ export function OrderForm() {
           />
         </Field>
 
-        <Field id="whatsapp" label="Nomor WhatsApp" required error={whatsappError} hint="Kami mengirim nomor antrean dan soft copy foto ke nomor ini.">
+        <Field id="whatsapp" label="Nomor WhatsApp" required error={whatsappError} hint="Nomor ini hanya digunakan untuk pemanggilan antrean saat sesi foto.">
           <TextInput
             id="whatsapp"
             name="whatsapp"
@@ -191,22 +188,6 @@ export function OrderForm() {
             onChange={(e) => update("whatsapp", e.target.value)}
             onBlur={() => markTouched("whatsapp")}
             {...describedBy("whatsapp", whatsappError, true)}
-          />
-        </Field>
-
-        <Field id="email" label="Email" required error={emailError}>
-          <TextInput
-            id="email"
-            name="email"
-            type="email"
-            inputMode="email"
-            autoComplete="email"
-            placeholder="nama@email.com"
-            value={values.email}
-            invalid={!!emailError}
-            onChange={(e) => update("email", e.target.value)}
-            onBlur={() => markTouched("email")}
-            {...describedBy("email", emailError)}
           />
         </Field>
 

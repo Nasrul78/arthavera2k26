@@ -27,7 +27,7 @@ export const photoboothConfig = {
     includesSoftCopy: true,
     perks: [
       "2 lembar cetak 4R",
-      "Soft copy via WhatsApp",
+      "Soft file diberikan setelah sesi foto",
       "Bingkai eksklusif Arthavera",
       "Properti mahkota dan jubah",
     ],

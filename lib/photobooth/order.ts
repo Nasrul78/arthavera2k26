@@ -5,7 +5,6 @@ export type OrderStatus = "pending" | "paid" | "cancelled" | "expired";
 export type OrderInput = {
   name: string;
   whatsapp: string;
-  email: string;
   groupSize: number;
   socialConsent: boolean;
   agreeTerms: boolean;
@@ -33,7 +32,6 @@ export type Ticket = Order & {
 
 export type OrderErrors = Partial<Record<keyof OrderInput, string>>;
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const PHOTOBOOTH_STORAGE_EVENT = "arthavera:photobooth-storage";
@@ -123,10 +121,6 @@ export function validateOrder(input: OrderInput): OrderErrors {
   else if (!normalizeWhatsapp(input.whatsapp))
     errors.whatsapp = "Format nomor tidak valid. Contoh: 0812 3456 7890.";
 
-  if (!input.email.trim()) errors.email = "Masukkan alamat email.";
-  else if (!EMAIL_RE.test(input.email.trim()))
-    errors.email = "Format email tidak valid.";
-
   if (
     !Number.isInteger(input.groupSize) ||
     input.groupSize < min ||
@@ -159,7 +153,6 @@ export function toOrder(input: OrderInput): Order {
   return {
     name: input.name.trim(),
     whatsapp,
-    email: input.email.trim().toLowerCase(),
     groupSize: input.groupSize,
     socialConsent: input.socialConsent,
     packageId: photoboothConfig.package.id,
@@ -196,7 +189,6 @@ export function parseStoredOrder(raw: string | null): Order | null {
     if (
       typeof obj.name !== "string" ||
       typeof obj.whatsapp !== "string" ||
-      typeof obj.email !== "string" ||
       typeof obj.groupSize !== "number"
     ) {
       return null;
@@ -204,7 +196,6 @@ export function parseStoredOrder(raw: string | null): Order | null {
     const checkErrors = validateOrder({
       name: obj.name,
       whatsapp: obj.whatsapp,
-      email: obj.email,
       groupSize: obj.groupSize,
       socialConsent: Boolean(obj.socialConsent),
       agreeTerms: true,
@@ -235,7 +226,6 @@ export function parseStoredOrder(raw: string | null): Order | null {
       id: isValidUuid(obj.id) ? obj.id.trim() : undefined,
       name: obj.name.trim(),
       whatsapp: normalizedWa,
-      email: obj.email.trim().toLowerCase(),
       groupSize: obj.groupSize,
       socialConsent: Boolean(obj.socialConsent),
       packageId:
@@ -296,7 +286,6 @@ export function createPreviewOrder(): Order {
   return {
     name: "Admin Preview",
     whatsapp: photoboothConfig.payment.supportWhatsapp,
-    email: "admin@arthavera.id",
     groupSize: 2,
     socialConsent: false,
     packageId: photoboothConfig.package.id,

@@ -33,7 +33,6 @@ export const photoboothOrders = pgTable(
     id: uuid("id").defaultRandom().primaryKey(),
     name: varchar("name", { length: 60 }).notNull(),
     whatsapp: varchar("whatsapp", { length: 20 }).notNull(),
-    email: varchar("email", { length: 255 }).notNull(),
     groupSize: integer("group_size").notNull(),
     socialConsent: boolean("social_consent").notNull().default(false),
     packageId: varchar("package_id", { length: 64 }).notNull(),
