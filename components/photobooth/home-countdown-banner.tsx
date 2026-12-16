@@ -1,12 +1,22 @@
 "use client";
 
-import Image from "next/image";
+import { Fragment } from "react";
 import Link from "next/link";
 import { photoboothConfig } from "@/config/photobooth";
-import { art } from "@/config/site";
 import { Icon } from "@/components/ui/icon";
+import { padCountdownUnit } from "@/lib/photobooth/schedule";
 import { usePhotoboothOrderSchedule } from "@/lib/photobooth/use-order-schedule";
-import { OrderCountdownTiles } from "./order-countdown";
+import { cn } from "@/lib/utils";
+
+const COMPACT_UNITS: ReadonlyArray<{
+  key: "days" | "hours" | "minutes" | "seconds";
+  shortLabel: string;
+}> = [
+  { key: "days", shortLabel: "Hari" },
+  { key: "hours", shortLabel: "Jam" },
+  { key: "minutes", shortLabel: "Mnt" },
+  { key: "seconds", shortLabel: "Dtk" },
+];
 
 export function HomePhotoboothCountdownBanner() {
   const { hydrated, isOpen, countdown } = usePhotoboothOrderSchedule();
@@ -15,26 +25,22 @@ export function HomePhotoboothCountdownBanner() {
   if (hydrated && isOpen) {
     return (
       <section
-        aria-labelledby="photobooth-countdown-heading"
-        className="relative overflow-hidden border-b-2 border-gold-500/70 bg-castle-night"
+        aria-label="Pengumuman pembukaan tiket photobooth"
+        className="relative overflow-hidden border-b border-gold-400/75 bg-banner shadow-emboss ring-1 ring-inset ring-gold-300/25"
       >
-        <div className="mx-auto flex max-w-5xl flex-col items-center gap-4 px-4 py-7 text-center sm:px-6 sm:py-8">
-          <span className="badge-seal gap-1.5">
-            <Icon name="crown" size={14} className="icon-gilded" />
-            Gerbang Telah Dibuka
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-4 gap-y-2 px-4 py-2.5 text-center sm:px-6">
+          <span className="badge-seal gap-1.5 bg-crimson-950/90">
+            <Icon name="crown" size={12} className="icon-gilded" />
+            Telah Dibuka
           </span>
-          <h2
-            id="photobooth-countdown-heading"
-            className="text-2xl text-parchment-50 sm:text-3xl md:text-4xl"
-          >
-            Pemesanan Tiket Photobooth Telah Dibuka
-          </h2>
-          <p className="max-w-xl text-parchment-200">
-            Amankan tiket sesi Royal Portrait beserta nomor antreanmu sekarang
-            sebelum kuota antrean penuh.
+          <p className="text-sm font-medium text-parchment-50 sm:text-base">
+            Pemesanan Tiket Photobooth telah dibuka! Amankan antreanmu sekarang.
           </p>
-          <Link href="/photobooth/order" className="btn-gold mt-1">
-            Pesan Tiket Sekarang <Icon name="arrowRight" size={18} />
+          <Link
+            href="/photobooth/order"
+            className="btn-gold px-3.5 py-1 text-sm"
+          >
+            Pesan Sekarang <Icon name="arrowRight" size={14} />
           </Link>
         </div>
       </section>
@@ -43,55 +49,68 @@ export function HomePhotoboothCountdownBanner() {
 
   return (
     <section
-      aria-labelledby="photobooth-countdown-heading"
-      className="relative overflow-hidden border-b-2 border-gold-500/70 bg-castle-night"
+      aria-label="Hitung mundur pembukaan tiket photobooth"
+      className="relative overflow-hidden border-b border-gold-400/75 bg-banner shadow-emboss ring-1 ring-inset ring-gold-300/25"
     >
-      <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
-        <div className="relative flex flex-col items-center gap-5 rounded-md border border-gold-500/60 bg-crimson-900/55 px-4 py-7 text-center shadow-parchment sm:px-8 sm:py-9">
-          <Image
-            src={art.watch.src}
-            width={art.watch.w}
-            height={art.watch.h}
-            alt=""
-            className="pointer-events-none w-14 drop-shadow-lg sm:w-16 md:absolute md:top-6 md:right-7 md:w-20"
-          />
-
-          <span className="badge-seal gap-1.5">
-            <Icon name="hourglass" size={14} className="icon-gilded" />
-            Pengumuman Kerajaan
+      <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2.5 px-4 py-2.5 sm:px-6 lg:flex-row lg:gap-4 lg:py-3">
+        <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-center lg:justify-start lg:text-left">
+          <span className="badge-seal gap-1 bg-crimson-950/90 px-2.5 py-0.5">
+            <Icon
+              name="bugle"
+              size={12}
+              className="icon-gilded motion-safe:animate-flicker"
+            />
+            Pengumuman
           </span>
-
-          <div className="max-w-2xl space-y-2">
-            <h2
-              id="photobooth-countdown-heading"
-              className="text-2xl text-parchment-50 sm:text-3xl md:text-4xl"
-            >
-              Pemesanan Tiket Photobooth Dibuka Dalam:
-            </h2>
-            <p className="text-parchment-200">
-              Siapkan dirimu dan teman-temanmu untuk mengamankan nomor antrean
-              Official Photobooth Arthavera 2K26.
-            </p>
-          </div>
-
-          <OrderCountdownTiles
-            countdown={countdown}
-            hydrated={hydrated}
-            size="lg"
-          />
-
-          <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-sm border border-gold-600/60 bg-crimson-950/80 px-4 py-2 text-parchment-100">
-            <Icon name="clock" size={18} className="icon-gilded shrink-0" />
-            <span className="text-sm text-parchment-300 sm:text-base">
-              Jadwal pembukaan:
-            </span>
+          <p className="text-sm text-parchment-50 sm:text-base">
+            <span className="font-semibold">
+              Pemesanan Tiket Photobooth dibuka dalam:
+            </span>{" "}
             <time
               dateTime={orderSchedule.opensAt}
-              className="font-label text-base font-bold tracking-wide text-parchment-50 sm:text-lg"
+              className="font-label text-xs tracking-wide text-parchment-200 sm:text-sm"
             >
-              {orderSchedule.opensAtTimeLabel} · {orderSchedule.opensAtDateLabel}
+              ({orderSchedule.opensAtTimeLabel} ·{" "}
+              {orderSchedule.opensAtDateLabel})
             </time>
-          </div>
+          </p>
+        </div>
+
+        <div
+          role="timer"
+          aria-label="Waktu tersisa hingga pembukaan pemesanan tiket photobooth"
+          className="flex items-center gap-1.5 sm:gap-2"
+        >
+          {COMPACT_UNITS.map(({ key, shortLabel }, index) => {
+            const value =
+              hydrated && countdown ? padCountdownUnit(countdown[key]) : "--";
+
+            return (
+              <Fragment key={key}>
+                {index > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="font-label text-sm font-bold text-gold-200"
+                  >
+                    :
+                  </span>
+                )}
+                <div
+                  className={cn(
+                    "inline-flex items-baseline gap-1 rounded-sm border border-gold-700 bg-linear-to-b from-gold-100 via-gold-300 to-gold-500 px-2 py-0.5 text-crimson-950 shadow-emboss sm:px-2.5 sm:py-1",
+                    !hydrated && "opacity-80",
+                  )}
+                >
+                  <span className="font-label text-base font-bold leading-none tabular-nums sm:text-lg">
+                    {value}
+                  </span>
+                  <span className="font-label text-[11px] font-bold leading-none text-crimson-900">
+                    {shortLabel}
+                  </span>
+                </div>
+              </Fragment>
+            );
+          })}
         </div>
       </div>
     </section>
