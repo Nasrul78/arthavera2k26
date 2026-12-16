@@ -10,6 +10,13 @@ export const photoboothConfig = {
     hours: "07.30 sampai 15.30 WIB",
     location: "Lapangan Utama SMKN 2 Buduran",
   },
+  orderSchedule: {
+    /** ISO 8601 timestamp when photobooth ticket ordering opens (19.00 WIB, 16 Dec 2026). */
+    opensAt: "2026-12-16T19:00:00+07:00",
+    opensAtDateLabel: "16 Desember 2026",
+    opensAtTimeLabel: "19.00 WIB",
+    opensAtFullLabel: "Rabu, 16 Desember 2026 pukul 19.00 WIB",
+  },
   package: {
     id: "royal-portrait",
     name: "Royal Portrait",

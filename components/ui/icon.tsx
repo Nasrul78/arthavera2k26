@@ -12,7 +12,7 @@ import {
   Snowflake, Leaf, Calendar, MapPin, Camera,
   Menu, X, Plus, Minus, User, Users, AtSign, ChevronDown, ChevronRight, ChevronLeft,
   ArrowRight, Check, Copy, Info, AlertTriangle, Search, ExternalLink, Download, Loader2,
-  Phone, Mail, Clock,
+  Phone, Mail, Clock, Lock, Hourglass,
 } from "lucide-react";
 
 type SvgIconProps = SVGProps<SVGSVGElement> & { size?: number | string };
@@ -78,7 +78,7 @@ export const icons = {
   chevronDown: ChevronDown, chevronRight: ChevronRight, chevronLeft: ChevronLeft,
   arrowRight: ArrowRight, check: Check, copy: Copy, info: Info, warning: AlertTriangle, search: Search,
   external: ExternalLink, download: Download, spinner: Loader2,
-  phone: Phone, mail: Mail, clock: Clock,
+  phone: Phone, mail: Mail, clock: Clock, lock: Lock, hourglass: Hourglass,
   // Social brands
   instagram: InstagramIcon, tiktok: TiktokIcon, youtube: YoutubeIcon, whatsapp: WhatsappIcon,
 } satisfies Record<string, ComponentType<SvgIconProps>>;

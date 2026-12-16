@@ -21,6 +21,7 @@ import {
   type OrderInput,
   type Ticket,
 } from "./order";
+import { isPhotoboothOrderOpen } from "./schedule";
 
 /** Pending orders expire after 60 minutes, releasing their 3-digit unique nominal suffix. */
 const PENDING_ORDER_TTL_MS = 60 * 60 * 1000;
@@ -123,6 +124,14 @@ export async function createOrUpdateOrder(
   input: OrderInput,
   existingOrderId?: string | null,
 ): Promise<CreateOrderResult> {
+  if (!isPhotoboothOrderOpen(Date.now())) {
+    return {
+      ok: false,
+      status: 403,
+      message: `Pemesanan tiket photobooth belum dibuka. Gerbang pemesanan dibuka pada ${photoboothConfig.orderSchedule.opensAtFullLabel}.`,
+    };
+  }
+
   const errors = validateOrder(input);
   if (Object.keys(errors).length > 0) {
     return { ok: false, status: 400, errors };
