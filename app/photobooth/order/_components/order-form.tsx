@@ -17,6 +17,7 @@ import {
   type OrderInput,
 } from "@/lib/photobooth/order";
 import { Button, Checkbox, Field, Icon, NumberStepper, SectionCard, TextInput, describedBy } from "@/components/ui";
+import { readStoredAdminToken } from "./order-access-guard";
 
 const initial: OrderInput = {
   name: "",
@@ -105,9 +106,17 @@ export function OrderForm() {
 
     setSubmitting(true);
     try {
+      const adminToken = readStoredAdminToken();
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+      if (adminToken) {
+        headers["x-admin-token"] = adminToken;
+      }
+
       const res = await fetch("/api/photobooth/orders", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({ ...values, orderId: existingId }),
       });
 

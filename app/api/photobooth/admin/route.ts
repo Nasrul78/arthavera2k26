@@ -1,8 +1,8 @@
 import { connection, NextResponse, type NextRequest } from "next/server";
 import {
-  ADMIN_COOKIE_NAME,
+  ADMIN_TOKEN_TTL_MS,
   extractAdminSecretFromRequest,
-  getSignedAdminCookieValue,
+  getSignedAdminToken,
   isAdminRequestAuthorized,
 } from "@/lib/photobooth/admin";
 import { verifySecretToken } from "@/lib/photobooth/server";
@@ -15,12 +15,10 @@ export async function GET(request: NextRequest) {
     sp.get("guard") === "1" || adminParam === "0" || adminParam === "false";
 
   if (wantsLogout) {
-    const res = NextResponse.json(
+    return NextResponse.json(
       { authorized: false },
       { status: 200, headers: { "Cache-Control": "no-store" } },
     );
-    res.cookies.delete(ADMIN_COOKIE_NAME);
-    return res;
   }
 
   const provided = extractAdminSecretFromRequest(request);
@@ -31,23 +29,18 @@ export async function GET(request: NextRequest) {
   const authorized =
     matchedProvided || (await isAdminRequestAuthorized(request));
 
-  const res = NextResponse.json(
-    { authorized },
-    { status: 200, headers: { "Cache-Control": "no-store" } },
-  );
-
-  if (matchedProvided) {
-    const signed = getSignedAdminCookieValue();
-    if (signed) {
-      res.cookies.set(ADMIN_COOKIE_NAME, signed, {
-        httpOnly: true,
-        sameSite: "lax",
-        secure: process.env.NODE_ENV === "production",
-        path: "/",
-        maxAge: 60 * 60 * 12, // 12 hours
-      });
-    }
+  if (!authorized) {
+    return NextResponse.json(
+      { authorized: false },
+      { status: 200, headers: { "Cache-Control": "no-store" } },
+    );
   }
 
-  return res;
+  const token = matchedProvided ? getSignedAdminToken() : undefined;
+  const expiresAt = matchedProvided ? Date.now() + ADMIN_TOKEN_TTL_MS : undefined;
+
+  return NextResponse.json(
+    { authorized: true, ...(token ? { token, expiresAt } : {}) },
+    { status: 200, headers: { "Cache-Control": "no-store" } },
+  );
 }

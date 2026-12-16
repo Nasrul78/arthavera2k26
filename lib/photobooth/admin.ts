@@ -1,26 +1,25 @@
 import "server-only";
 
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 import { verifySecretToken } from "./server";
 
-export const ADMIN_COOKIE_NAME = "arthavera_admin_session";
-const ADMIN_COOKIE_PAYLOAD = "arthavera-admin-v1";
+export const ADMIN_TOKEN_TTL_MS = 36 * 60 * 60 * 1000; // 36 hours
+const ADMIN_TOKEN_PAYLOAD = "arthavera-admin-v1";
 
 function signAdminSession(secret: string): string {
   return createHmac("sha256", secret.trim())
-    .update(ADMIN_COOKIE_PAYLOAD)
+    .update(ADMIN_TOKEN_PAYLOAD)
     .digest("hex");
 }
 
-function verifyAdminCookieValue(
-  cookieVal: string | undefined,
+export function verifyAdminToken(
+  token: string | null | undefined,
   secret: string | undefined,
 ): boolean {
-  if (!cookieVal || !secret) return false;
+  if (!token || !secret) return false;
   const expected = signAdminSession(secret);
-  const a = Buffer.from(cookieVal.trim());
+  const a = Buffer.from(token.trim());
   const b = Buffer.from(expected);
   if (a.length !== b.length) return false;
   return timingSafeEqual(a, b);
@@ -45,7 +44,7 @@ export function extractAdminSecretFromRequest(request: NextRequest): string | nu
   );
 }
 
-/** Verify whether an incoming request has valid admin authorization (header, URL query, or signed HttpOnly cookie). */
+/** Verify whether an incoming request has valid admin authorization (header, URL query, or signed localStorage token). */
 export async function isAdminRequestAuthorized(
   request: NextRequest,
 ): Promise<boolean> {
@@ -61,16 +60,15 @@ export async function isAdminRequestAuthorized(
     return true;
   }
 
-  const cookieStore = await cookies();
-  const cookieVal = cookieStore.get(ADMIN_COOKIE_NAME)?.value;
-  if (verifyAdminCookieValue(cookieVal, expected)) {
+  const headerToken = request.headers.get("x-admin-token");
+  if (verifyAdminToken(headerToken, expected)) {
     return true;
   }
 
   return false;
 }
 
-export function getSignedAdminCookieValue(): string | null {
+export function getSignedAdminToken(): string | null {
   const expected = process.env.ADMIN_SECRET;
   if (!expected) return null;
   return signAdminSession(expected);
